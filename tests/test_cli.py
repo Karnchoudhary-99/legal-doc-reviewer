@@ -70,3 +70,52 @@ def test_review_unsupported_format_exits_2(tmp_path, capsys):
     path.write_text("{\\rtf1}", encoding="utf-8")
     assert main(["review", str(path)]) == 2
     assert "unsupported contract format" in capsys.readouterr().err
+
+
+def test_review_header_shows_risk_and_clause_breakdown(capsys):
+    assert main(["review", str(FIXTURES / "sample_contract.txt")]) == 0
+    out = capsys.readouterr().out
+    assert "risk 9 (Low)" in out
+    assert "clauses: " in out
+    assert "payment" in out
+
+
+def test_review_custom_rules_flag(tmp_path, capsys):
+    rules = tmp_path / "rules.json"
+    rules.write_text(json.dumps({
+        "rules": [{
+            "id": "no-arbitration-ca",
+            "title": "Arbitration in California",
+            "category": "general",
+            "severity": "high",
+            "patterns": [r"arbitrat\w+.{0,60}california"],
+            "explanation": "e", "suggestion": "s",
+        }]
+    }), encoding="utf-8")
+    contract = tmp_path / "c.txt"
+    contract.write_text(
+        "1. Disputes\nDisputes shall be resolved by arbitration in California.\n",
+        encoding="utf-8",
+    )
+    assert main(["review", str(contract), "--rules", str(rules)]) == 0
+    out = capsys.readouterr().out
+    assert "Arbitration in California" in out
+    assert "risk 10 (Moderate)" in out
+
+
+def test_review_bad_rules_file_exits_2(tmp_path, capsys):
+    rules = tmp_path / "bad.json"
+    rules.write_text('{"rules": [{"id": "auto-renewal"}]}', encoding="utf-8")
+    assert main([
+        "review", str(FIXTURES / "sample_contract.txt"),
+        "--rules", str(rules),
+    ]) == 2
+    assert "collides" in capsys.readouterr().err
+
+
+def test_review_missing_rules_file_exits_2(capsys):
+    assert main([
+        "review", str(FIXTURES / "sample_contract.txt"),
+        "--rules", "no-such-rules.json",
+    ]) == 2
+    assert "no such rules file" in capsys.readouterr().err
