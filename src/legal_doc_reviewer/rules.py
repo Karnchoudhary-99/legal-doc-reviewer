@@ -9,6 +9,14 @@ Rules are deliberately specific: a rule should fire on the risky wording,
 not on the ordinary version of the same clause. Nothing here is legal
 advice — the output is a review aid, and every finding carries a
 plain-language explanation plus a suggested rewrite.
+
+Negation guard: a rule may also carry ``exclusions`` — regexes for the
+*negated* wording of the same risk ("shall not automatically renew",
+"nothing creates unlimited liability"). When an exclusion matches, the
+rule does not fire even if a pattern matched: the clause is explicitly
+saying the risky thing does *not* apply, and flagging it would be a
+false positive. The golden set has a benign near-miss for every
+exclusion, so a missing or over-broad exclusion fails loudly.
 """
 
 from __future__ import annotations
@@ -35,16 +43,36 @@ class Rule:
     check: Callable[[str], str | None] | None = None
     explanation: str = ""
     suggestion: str = ""
+    exclusions: tuple[str, ...] = ()  # negated wording: never fires
 
     def __post_init__(self) -> None:
         if self.severity not in SEVERITY_ORDER:
             raise ValueError(f"unknown severity: {self.severity!r}")
         if not self.patterns and self.check is None:
             raise ValueError(f"rule {self.id!r} has neither patterns nor a check")
+        for pattern in (*self.patterns, *self.exclusions):
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(
+                    f"rule {self.id!r} has an invalid regex {pattern!r}: {exc}"
+                ) from exc
+
+
+def _excluded(rule: Rule, text: str) -> bool:
+    """True when *text* states the negated form of *rule*'s risk."""
+    return any(
+        re.search(pattern, text, re.IGNORECASE) for pattern in rule.exclusions
+    )
 
 
 def match_rule(rule: Rule, text: str) -> str | None:
-    """Return the matched excerpt if *rule* fires on *text*, else ``None``."""
+    """Return the matched excerpt if *rule* fires on *text*, else ``None``.
+
+    An exclusion match suppresses the rule even when a pattern matched.
+    """
+    if _excluded(rule, text):
+        return None
     for pattern in rule.patterns:
         match = re.search(pattern, text, re.IGNORECASE)
         if match:
@@ -87,6 +115,11 @@ RULES: list[Rule] = [
             r"no (?:limit|cap) on (?:either party'?s|the|a party'?s) liability",
             r"liability.{0,60}without (?:any )?(?:limit|limitation|cap)",
         ),
+        exclusions=(
+            r"no (?:unlimited|uncapped) liability",
+            r"nothing.{0,40}unlimited liability",
+            r"(?:shall|will) not (?:create|impose).{0,40}unlimited liability",
+        ),
         explanation=(
             "One party's liability has no ceiling, so a single claim could "
             "exceed everything the contract is worth."
@@ -124,6 +157,9 @@ RULES: list[Rule] = [
             r"indemnif\w+.{0,120}without (?:any )?(?:limit|limitation|cap)",
             r"indemnif\w+.{0,120}all (?:losses|damages|claims|liabilities|costs)",
             r"indemnif\w+.{0,120}unlimited",
+        ),
+        exclusions=(
+            r"indemnif\w+.{0,120}up to (?:the )?(?:liability )?cap",
         ),
         explanation=(
             "The indemnity has no ceiling: one third-party claim could be "
@@ -168,6 +204,11 @@ RULES.extend(
                 r"terminat\w+.{0,60}at any time.{0,40}without cause",
                 r"terminat\w+.{0,60}without cause",
             ),
+            exclusions=(
+                r"(?:neither party|no party) may terminat\w+.{0,40}for convenience",
+                r"may not terminat\w+.{0,40}for convenience",
+                r"terminat\w+.{0,40}for convenience.{0,40}is not (?:permitted|allowed)",
+            ),
             explanation=(
                 "Either side can walk away without a breach — the work, "
                 "investment or pipeline built around the contract can be "
@@ -206,6 +247,11 @@ RULES.extend(
                 r"auto-?renew\w*",
                 r"shall renew for successive .*terms unless",
                 r"renew\w*.{0,40}unless (?:either party )?gives (?:written )?notice",
+            ),
+            exclusions=(
+                r"(?:shall|will|does) not (?:automatically )?renew",
+                r"no automatic(?:al)? renewal",
+                r"does not (?:automatically )?renew",
             ),
             explanation=(
                 "The contract rolls over by itself unless someone remembers "

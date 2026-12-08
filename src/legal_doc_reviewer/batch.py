@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .ingest import load_text, supported_suffixes
 from .report import filter_findings, render_markdown, review_to_dict
+from .rules import Rule
 from .scoring import DocumentReview, review_document
 
 __all__ = ["BatchReview", "FileReview", "review_directory"]
@@ -62,7 +63,15 @@ class BatchReview:
         """All findings across the batch as one review (for ``--fail-on``)."""
         findings = [f for r in self.results for f in r.review.findings]
         clauses = sum(r.review.clauses_reviewed for r in self.results)
-        return DocumentReview(clauses_reviewed=clauses, findings=findings)
+        breakdown: dict[str, int] = {}
+        for result in self.results:
+            for category, n in result.review.category_breakdown.items():
+                breakdown[category] = breakdown.get(category, 0) + n
+        return DocumentReview(
+            clauses_reviewed=clauses,
+            findings=findings,
+            category_breakdown=breakdown,
+        )
 
     def filtered(self, min_severity: str) -> "BatchReview":
         """A copy keeping only findings at or above *min_severity*."""
@@ -116,6 +125,43 @@ class BatchReview:
         lines.append("")
         return "\n".join(lines)
 
+    def render_html(self) -> str:
+        """Combined HTML report: one section per reviewed file."""
+        from .report import HTML_STYLE, render_html
+
+        lines = [
+            "<!DOCTYPE html>",
+            "<html lang=\"en\"><head><meta charset=\"utf-8\">",
+            f"<title>Batch contract review: {self.directory.name}</title>",
+            f"<style>{HTML_STYLE}</style></head><body>",
+            f"<h1>Batch contract review: {self.directory.name}</h1>",
+            f"<p>Source folder: <code>{self.directory}</code></p>",
+            f"<p>Contracts reviewed: <strong>{self.files_reviewed}</strong> — "
+            f"skipped: <strong>{self.files_skipped}</strong> — "
+            f"findings: <strong>{self.total_findings}</strong> — "
+            f"risk: <strong>{self.combined.risk_score} "
+            f"({self.combined.risk_band})</strong></p>",
+        ]
+        for result in self.results:
+            # render_html is a full page; take its <body> content and
+            # demote the file title to a section heading.
+            page = render_html(result.review, result.path)
+            body = page.split("<body>", 1)[1].rsplit("</body>", 1)[0]
+            body = body.replace("<h1>", "<h2>", 1).replace("</h1>", "</h2>", 1)
+            lines.append(body)
+        if self.skipped:
+            lines.append("<h2>Skipped</h2><ul>")
+            for path in self.skipped:
+                lines.append(f"<li><code>{path.name}</code> (unsupported format)</li>")
+            lines.append("</ul>")
+        lines.append(
+            "<p class=\"disclaimer\">This is a pattern-based review aid, "
+            "not legal advice. Have a lawyer read each contract before "
+            "signing.</p>"
+        )
+        lines.append("</body></html>")
+        return "\n".join(lines)
+
     def render_json(self) -> str:
         """Combined JSON report: one entry per reviewed file."""
         return json.dumps(
@@ -125,6 +171,8 @@ class BatchReview:
                 "files_skipped": self.files_skipped,
                 "total_findings": self.total_findings,
                 "counts": self.total_counts,
+                "risk_score": self.combined.risk_score,
+                "risk_band": self.combined.risk_band,
                 "files": [
                     review_to_dict(result.review, result.path)
                     for result in self.results
@@ -136,7 +184,9 @@ class BatchReview:
         )
 
 
-def review_directory(directory: str | Path) -> BatchReview:
+def review_directory(
+    directory: str | Path, rules: list[Rule] | None = None
+) -> BatchReview:
     """Review every supported contract file in *directory* (sorted, flat).
 
     Raises ``NotADirectoryError`` when *directory* is not a directory.
@@ -159,6 +209,6 @@ def review_directory(directory: str | Path) -> BatchReview:
             batch.failed.append(path)
             continue
         batch.results.append(
-            FileReview(path=path, review=review_document(text))
+            FileReview(path=path, review=review_document(text, rules=rules))
         )
     return batch

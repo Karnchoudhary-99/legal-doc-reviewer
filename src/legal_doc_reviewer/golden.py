@@ -108,3 +108,34 @@ GOLD_CASES: list[GoldCase] = [
     GoldCase(id=f"{rule_id}-benign", text=benign, expected=())
     for rule_id, (_, benign) in sorted(_CASES.items())
 ]
+
+#: Negated near-misses: wording that *contains* a risky phrase but
+#: explicitly says it does not apply. Each must stay quiet — these are
+#: the cases the rule ``exclusions`` exist for.
+_NEGATION_CASES: list[GoldCase] = [
+    GoldCase(
+        id="auto-renewal-negated",
+        text="This agreement shall not automatically renew; it ends on the "
+        "expiry date unless both parties agree in writing.",
+    ),
+    GoldCase(
+        id="auto-renewal-no-renewal",
+        text="There is no automatic renewal under this agreement.",
+    ),
+    GoldCase(
+        id="unlimited-liability-negated",
+        text="Nothing in this agreement creates unlimited liability for "
+        "either party.",
+    ),
+    GoldCase(
+        id="termination-for-convenience-negated",
+        text="Neither party may terminate this agreement for convenience; "
+        "termination requires a material breach.",
+    ),
+    GoldCase(
+        id="uncapped-indemnity-capped",
+        text="Beta shall indemnify Acme for all losses up to the liability cap.",
+    ),
+]
+
+GOLD_CASES += _NEGATION_CASES

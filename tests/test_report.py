@@ -9,11 +9,12 @@ import pytest
 
 from legal_doc_reviewer.report import (
     filter_findings,
+    render_html,
     render_json,
     render_markdown,
     review_to_dict,
 )
-from legal_doc_reviewer.scoring import review_document
+from legal_doc_reviewer.scoring import DocumentReview, Finding, review_document
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -89,3 +90,50 @@ def test_render_markdown_clean_contract():
     assert "No risky clauses found." in md
     assert "## Summary" not in md
     assert "not legal advice" in md
+
+
+def test_markdown_report_has_risk_and_categories(sample_review):
+    md = render_markdown(sample_review, "contract.txt")
+    assert "risk: **9 (Low)**" in md
+    assert "## Clauses by category" in md
+    assert "| payment |" in md
+
+
+def test_json_report_has_risk_and_categories(sample_review):
+    data = json.loads(render_json(sample_review, "contract.txt"))
+    assert data["risk_score"] == 9
+    assert data["risk_band"] == "Low"
+    assert data["categories"]["payment"] >= 1
+    assert sum(data["categories"].values()) == 5
+
+
+def test_html_report_escapes_and_contains_risk(sample_review):
+    md = render_html(sample_review, "contract.txt")
+    assert "<!DOCTYPE html>" in md
+    assert "risk: <strong>9 (Low)</strong>" in md
+    assert "Clauses by category" in md
+    assert "Steep late-payment interest" in md
+
+
+def test_html_report_escapes_contract_markup():
+    review = DocumentReview(
+        clauses_reviewed=1,
+        findings=[
+            Finding(
+                rule_id="r", title="T <b>", category="general", severity="high",
+                clause_heading="H <script>", clause_index=1,
+                excerpt="<img src=x>", explanation="e & f", suggestion="s",
+            )
+        ],
+    )
+    html_out = render_html(review, "c.txt")
+    assert "<script>" not in html_out
+    assert "&lt;script&gt;" in html_out
+    assert "&lt;img src=x&gt;" in html_out
+    assert "e &amp; f" in html_out
+
+
+def test_html_report_clean_document(sample_review):
+    clean = DocumentReview(clauses_reviewed=2, findings=[])
+    html_out = render_html(clean, "clean.txt")
+    assert "No risky clauses found." in html_out
