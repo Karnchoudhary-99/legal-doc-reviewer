@@ -125,6 +125,43 @@ class BatchReview:
         lines.append("")
         return "\n".join(lines)
 
+    def render_html(self) -> str:
+        """Combined HTML report: one section per reviewed file."""
+        from .report import HTML_STYLE, render_html
+
+        lines = [
+            "<!DOCTYPE html>",
+            "<html lang=\"en\"><head><meta charset=\"utf-8\">",
+            f"<title>Batch contract review: {self.directory.name}</title>",
+            f"<style>{HTML_STYLE}</style></head><body>",
+            f"<h1>Batch contract review: {self.directory.name}</h1>",
+            f"<p>Source folder: <code>{self.directory}</code></p>",
+            f"<p>Contracts reviewed: <strong>{self.files_reviewed}</strong> — "
+            f"skipped: <strong>{self.files_skipped}</strong> — "
+            f"findings: <strong>{self.total_findings}</strong> — "
+            f"risk: <strong>{self.combined.risk_score} "
+            f"({self.combined.risk_band})</strong></p>",
+        ]
+        for result in self.results:
+            # render_html is a full page; take its <body> content and
+            # demote the file title to a section heading.
+            page = render_html(result.review, result.path)
+            body = page.split("<body>", 1)[1].rsplit("</body>", 1)[0]
+            body = body.replace("<h1>", "<h2>", 1).replace("</h1>", "</h2>", 1)
+            lines.append(body)
+        if self.skipped:
+            lines.append("<h2>Skipped</h2><ul>")
+            for path in self.skipped:
+                lines.append(f"<li><code>{path.name}</code> (unsupported format)</li>")
+            lines.append("</ul>")
+        lines.append(
+            "<p class=\"disclaimer\">This is a pattern-based review aid, "
+            "not legal advice. Have a lawyer read each contract before "
+            "signing.</p>"
+        )
+        lines.append("</body></html>")
+        return "\n".join(lines)
+
     def render_json(self) -> str:
         """Combined JSON report: one entry per reviewed file."""
         return json.dumps(

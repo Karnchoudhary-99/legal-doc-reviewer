@@ -16,7 +16,7 @@ from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .ingest import UnsupportedFormatError, load_text
-from .report import filter_findings, render_json, render_markdown
+from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
 
@@ -44,15 +44,22 @@ def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
 
 
 def _emit_reports(
-    review: DocumentReview, source: Path, report_md: Path | None, report_json: Path | None
+    review: DocumentReview,
+    source: Path,
+    report_md: Path | None,
+    report_json: Path | None,
+    report_html: Path | None = None,
 ) -> None:
-    """Write the requested report files (Markdown and/or JSON)."""
+    """Write the requested report files (Markdown, JSON and/or HTML)."""
     if report_md is not None:
         _write_report(report_md, render_markdown(review, source))
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_json(review, source))
         print(f"  report written: {report_json}")
+    if report_html is not None:
+        _write_report(report_html, render_html(review, source))
+        print(f"  report written: {report_html}")
 
 
 def _print_findings(review: DocumentReview, text: str, show_clauses: bool) -> None:
@@ -100,6 +107,7 @@ def _cmd_review(
     report_md: Path | None,
     report_json: Path | None,
     rules: list | None = None,
+    report_html: Path | None = None,
 ) -> int:
     try:
         text = load_text(path)
@@ -133,7 +141,7 @@ def _cmd_review(
             )
             print(f"  clauses: {breakdown}")
         _print_findings(review, text, show_clauses)
-    _emit_reports(review, path, report_md, report_json)
+    _emit_reports(review, path, report_md, report_json, report_html)
     return 1 if _fail_on_tripped(review, fail_on) else 0
 
 
@@ -144,6 +152,7 @@ def _cmd_review_dir(
     report_md: Path | None,
     report_json: Path | None,
     rules: list | None = None,
+    report_html: Path | None = None,
 ) -> int:
     batch = review_directory(directory, rules=rules)
     if min_severity is not None:
@@ -180,6 +189,9 @@ def _cmd_review_dir(
     if report_json is not None:
         _write_report(report_json, batch.render_json())
         print(f"  report written: {report_json}")
+    if report_html is not None:
+        _write_report(report_html, batch.render_html())
+        print(f"  report written: {report_html}")
     return 1 if _fail_on_tripped(batch.combined, fail_on) else 0
 
 
@@ -224,6 +236,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Also apply user-defined rules from a JSON file (see "
         "examples/custom-rules.json).",
     )
+    review.add_argument(
+        "--report-html", type=Path, default=None, metavar="PATH",
+        help="Also write the review as a standalone HTML report to PATH.",
+    )
 
     review_dir = sub.add_parser(
         "review-dir",
@@ -249,6 +265,10 @@ def main(argv: list[str] | None = None) -> int:
     review_dir.add_argument(
         "--rules", type=Path, default=None, metavar="PATH",
         help="Also apply user-defined rules from a JSON file.",
+    )
+    review_dir.add_argument(
+        "--report-html", type=Path, default=None, metavar="PATH",
+        help="Write a combined HTML report for the folder to PATH.",
     )
 
     evaluate_cmd = sub.add_parser(
@@ -288,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             rules,
+            args.report_html,
         )
     if args.command == "review-dir":
         if not args.directory.is_dir():
@@ -300,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             rules,
+            args.report_html,
         )
     return 0
 
