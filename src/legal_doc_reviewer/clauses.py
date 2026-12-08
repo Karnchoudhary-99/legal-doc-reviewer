@@ -1,9 +1,9 @@
 """Split a contract document into numbered clauses.
 
 A clause starts at a line that looks like a heading — ``1.``, ``1.2.``,
-``Section 3``, ``ARTICLE IV`` — or after a blank line that separates two
-paragraphs. Everything else joins the current clause. The result is a list
-of ``(heading, body)`` pairs; the heading is "" for a leading preamble.
+``Section 3``, ``ARTICLE IV`` — and runs until the next heading. Blank lines
+are paragraph breaks inside a clause, not clause boundaries. The result is a
+list of ``(heading, body)`` pairs; the heading is "" for a leading preamble.
 """
 
 from __future__ import annotations
@@ -41,8 +41,6 @@ def split_clauses(text: str) -> list[tuple[str, str]]:
         if _HEADING.match(line):
             flush()
             heading = line.strip()
-        elif not line.strip():
-            flush()
         else:
             body_lines.append(line)
     flush()
