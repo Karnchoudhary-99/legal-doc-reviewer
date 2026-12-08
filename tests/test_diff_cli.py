@@ -8,41 +8,12 @@ from pathlib import Path
 from legal_doc_reviewer.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
-
-V2 = """MASTER SERVICES AGREEMENT
-
-This Master Services Agreement is entered into between Acme Corp and Beta Ltd.
-
-1. Services
-Beta shall provide the consulting services described in each Statement of Work.
-
-2. Payment
-Acme shall pay all undisputed invoices within 30 days of receipt. Late payment
-accrues interest at 0.5% per month.
-
-3. Limitation of Liability
-Neither party shall be liable for any indirect, incidental or consequential
-damages. Each party's total liability shall not exceed the fees paid in the
-twelve months before the claim.
-
-4. Termination
-Either party may terminate this agreement for convenience on 90 days' written
-notice. On termination, all unpaid fees become immediately due.
-
-5. Renewal
-This agreement automatically renews for successive one-year terms unless
-either party gives written notice at least 30 days before expiry.
-"""
-
-
-def _v2_file(tmp_path: Path) -> Path:
-    path = tmp_path / "sample_contract_v2.txt"
-    path.write_text(V2, encoding="utf-8")
-    return path
+ROOT = Path(__file__).parent.parent
+V2 = ROOT / "examples" / "sample_contract_v2.txt"
 
 
 def test_diff_text_output(tmp_path, capsys):
-    v2 = _v2_file(tmp_path)
+    v2 = V2
     assert main(["diff", str(FIXTURES / "sample_contract.txt"), str(v2)]) == 0
     out = capsys.readouterr().out
     assert "risk 9 (Low) -> 9 (Low)" in out  # -4 interest fix, +4 renewal
@@ -62,7 +33,7 @@ def test_diff_identical_versions(tmp_path, capsys):
 
 
 def test_diff_json_is_parseable(tmp_path, capsys):
-    v2 = _v2_file(tmp_path)
+    v2 = V2
     assert (
         main(["diff", str(FIXTURES / "sample_contract.txt"), str(v2), "--json"])
         == 0
@@ -79,7 +50,7 @@ def test_diff_json_is_parseable(tmp_path, capsys):
 
 
 def test_diff_fail_on_new_medium_finding(tmp_path, capsys):
-    v2 = _v2_file(tmp_path)
+    v2 = V2
     # The renewal clause adds a medium finding -> exit 1.
     assert (
         main([
@@ -115,7 +86,7 @@ def test_diff_missing_file_exits_2(tmp_path, capsys):
 
 
 def test_diff_report_files(tmp_path, capsys):
-    v2 = _v2_file(tmp_path)
+    v2 = V2
     report_md = tmp_path / "diff.md"
     report_json = tmp_path / "diff.json"
     assert (
