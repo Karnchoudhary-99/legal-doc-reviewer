@@ -22,6 +22,7 @@ from .obligations import (
     render_obligations_json,
     render_obligations_markdown,
 )
+from .pii import redact_text, render_pii_json, render_pii_markdown
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
@@ -47,6 +48,48 @@ def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
         return False
     threshold = SEVERITY_ORDER[fail_on]
     return any(SEVERITY_ORDER[f.severity] <= threshold for f in review.findings)
+
+
+def _cmd_redact(
+    path: Path,
+    output: Path | None,
+    as_json: bool,
+    report_md: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    redacted, findings = redact_text(text)
+    if output is None:
+        output = path.with_name(f"{path.stem}.redacted.txt")
+
+    def note(message: str) -> None:
+        # In --json mode stdout must stay parseable JSON; status notes
+        # go to stderr instead.
+        print(message, file=sys.stderr if as_json else sys.stdout)
+
+    if as_json:
+        print(render_pii_json(findings, path))
+    else:
+        print(f"{path}: {len(findings)} personal-data item(s) found")
+        by_kind: dict[str, int] = {}
+        for finding in findings:
+            by_kind[finding.kind] = by_kind.get(finding.kind, 0) + 1
+        for kind, count in sorted(by_kind.items()):
+            print(f"  {count} {kind}")
+        if not findings:
+            print("  Nothing to redact.")
+    _write_report(output, redacted)
+    note(f"  redacted copy written: {output}")
+    if report_md is not None:
+        _write_report(report_md, render_pii_markdown(findings, path))
+        note(f"  report written: {report_md}")
+    return 0
 
 
 def _cmd_obligations(
@@ -461,6 +504,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the obligations as a JSON report to PATH.",
     )
 
+    redact_cmd = sub.add_parser(
+        "redact",
+        help="Write a redacted copy of a contract with personal data "
+        "replaced (email, phone, SSN, card, IBAN).",
+    )
+    redact_cmd.add_argument("file", type=Path, help="Contract file.")
+    redact_cmd.add_argument(
+        "--output", type=Path, default=None, metavar="PATH",
+        help="Where to write the redacted copy (default: "
+        "<name>.redacted.txt next to the source). The redacted copy is "
+        "always plain text, even for PDF/DOCX input.",
+    )
+    redact_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the PII findings as JSON instead of text.",
+    )
+    redact_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the redaction report as Markdown to PATH.",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "evaluate":
         return _cmd_evaluate(args.min_f1, args.report_md)
@@ -525,6 +589,16 @@ def main(argv: list[str] | None = None) -> int:
             args.as_json,
             args.report_md,
             args.report_json,
+        )
+    if args.command == "redact":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_redact(
+            args.file,
+            args.output,
+            args.as_json,
+            args.report_md,
         )
     return 0
 
