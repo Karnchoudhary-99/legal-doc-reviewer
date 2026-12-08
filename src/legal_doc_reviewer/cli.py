@@ -13,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .batch import review_directory
 from .clauses import split_clauses
+from .eval import evaluate, render_markdown as render_eval_markdown
 from .ingest import UnsupportedFormatError, load_text
 from .report import filter_findings, render_json, render_markdown
 from .rules import SEVERITY_ORDER
@@ -63,6 +64,23 @@ def _print_findings(review: DocumentReview, text: str, show_clauses: bool) -> No
     if not review.findings:
         print("  No risky clauses found. (This is a pattern check, not "
               "legal advice.)")
+
+
+def _cmd_evaluate(min_f1: float, report_md: Path | None) -> int:
+    report = evaluate()
+    text = render_eval_markdown(report)
+    print(text)
+    if report_md is not None:
+        _write_report(report_md, text)
+        print(f"  report written: {report_md}")
+    if report.f1 < min_f1:
+        print(
+            f"error: golden-set F1 {report.f1:.3f} is below the "
+            f"{min_f1:.3f} threshold",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 def _cmd_review(
@@ -204,7 +222,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Write a combined JSON report for the folder to PATH.",
     )
 
+    evaluate_cmd = sub.add_parser(
+        "evaluate",
+        help="Score the rule library against the golden set (CI gate).",
+    )
+    evaluate_cmd.add_argument(
+        "--min-f1", type=float, default=0.8,
+        help="Exit 1 if the golden-set F1 falls below this (default 0.8).",
+    )
+    evaluate_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the evaluation as a Markdown report to PATH.",
+    )
+
     args = parser.parse_args(argv)
+    if args.command == "evaluate":
+        return _cmd_evaluate(args.min_f1, args.report_md)
     if args.command == "review":
         if not args.file.is_file():
             print(f"error: no such file: {args.file}", file=sys.stderr)
