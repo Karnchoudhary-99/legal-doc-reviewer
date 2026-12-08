@@ -19,7 +19,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Clause scoring + explanations + suggested rewrites
 - [x] Severity report (Markdown + JSON) + CLI flags
 - [x] Batch review of a folder of contracts
-- [ ] Golden-set evaluation (precision/recall per rule)
+- [x] Golden-set evaluation (precision/recall per rule)
 
 ## Quickstart
 
@@ -92,6 +92,22 @@ excerpt, a plain-language explanation, and a suggested rewrite.
 Nothing here is legal advice — the output is a review aid. Every rule
 has a risky/benign test pair in `tests/test_rules.py`, so an over-greedy
 pattern fails loudly.
+
+## Golden-set evaluation
+
+`src/legal_doc_reviewer/golden.py` holds 28 labelled clause snippets —
+one risky and one benign near-miss per rule. `legal-doc-reviewer evaluate`
+scores the rule library against them and prints per-rule precision /
+recall / F1 plus micro-averaged totals:
+
+```bash
+legal-doc-reviewer evaluate            # exits 1 if F1 < 0.8
+legal-doc-reviewer evaluate --min-f1 0.9 --report-md eval.md
+```
+
+Current baseline (see `examples/golden-set-evaluation.md`): **28/28 exact
+matches, F1 1.000**. CI runs the same gate on every push, so a rule change
+that breaks a golden case fails the build.
 
 ## Depth (post-roadmap hardening)
 
