@@ -26,6 +26,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Contract-version diff (`diff`): added/removed/changed clauses, findings delta, risk change
 - [x] Obligation/deadline extraction (`obligations`): who owes what, by when
 - [x] PII detection + redaction (`redact`): email, phone, SSN, card, IBAN → safe redacted copy + report
+- [x] Deadline calendar export (`obligations --calendar`): dated obligations → all-day events, the rest → to-dos (.ics)
 
 ## Quickstart
 
@@ -110,6 +111,16 @@ not a deadline. `--json` / `--report-md` / `--report-json` write
 machine-readable output; the generated example is
 `examples/sample-obligations.md` (the sample contract: Acme pays within
 30 days, Beta provides the services with no deadline stated).
+
+**Calendar export.** `obligations <file> --calendar deadlines.ics`
+writes an iCalendar file (RFC 5545, CRLF): obligations with an absolute
+date become all-day events on that date; relative (`within 30 days`),
+recurring (`every month`) and undated obligations become to-dos with
+the deadline as written — no date is ever invented, and no DUE is set
+without an anchor. UIDs are stable hashes, so re-exporting the same
+contract updates the items instead of duplicating them. The generated
+example is `examples/sample-deadlines.ics` (from
+`examples/sample-dated-contract.txt`: one event, two to-dos).
 
 ## Redaction (personal data)
 

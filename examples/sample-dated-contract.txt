@@ -1,0 +1,8 @@
+DELIVERY AGREEMENT
+
+1. Delivery
+Acme shall deliver the final report by 1 January 2027.
+
+2. Payment
+Beta shall pay all undisputed invoices within 30 days of receipt.
+Beta shall send a status update every month.
