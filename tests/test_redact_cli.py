@@ -8,7 +8,7 @@ from pathlib import Path
 from legal_doc_reviewer.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
-PII_CONTRACT = FIXTURES / "pii_contract.txt"
+PII_CONTRACT = FIXTURES / "pii" / "pii_contract.txt"
 
 
 def test_redact_writes_redacted_copy(tmp_path, capsys):
