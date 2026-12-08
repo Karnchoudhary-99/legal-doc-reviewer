@@ -10,7 +10,12 @@ import pytest
 
 from legal_doc_reviewer.golden import GOLD_CASES
 from legal_doc_reviewer.rules import RULES, get_rule, match_rule
-from legal_doc_reviewer.scoring import review_clause, review_document
+from legal_doc_reviewer.scoring import (
+    DocumentReview,
+    Finding,
+    review_clause,
+    review_document,
+)
 
 # rule id -> (risky text, benign text), built from the golden set so the
 # test pairs and the evaluation ground truth can never drift apart.
@@ -95,3 +100,39 @@ def test_review_document_empty_text():
     assert review.clauses_reviewed == 0
     assert review.findings == []
     assert review.counts == {}
+
+
+def test_risk_score_weights_and_bands():
+    # Sample contract: 2 medium + 1 low -> 2*4 + 1 = 9, band Low.
+    from pathlib import Path
+
+    text = (Path(__file__).parent / "fixtures" / "sample_contract.txt").read_text()
+    review = review_document(text)
+    assert review.risk_score == 9
+    assert review.risk_band == "Low"
+
+
+def test_risk_score_empty_document_is_zero():
+    review = review_document("")
+    assert review.risk_score == 0
+    assert review.risk_band == "Low"
+
+
+def test_risk_band_thresholds():
+    def review_with(*severities: str) -> "DocumentReview":
+        findings = [
+            Finding(
+                rule_id=f"r{i}", title="t", category="general",
+                severity=sev, clause_heading="", clause_index=1,
+                excerpt="x", explanation="e", suggestion="s",
+            )
+            for i, sev in enumerate(severities)
+        ]
+        return DocumentReview(clauses_reviewed=1, findings=findings)
+
+    assert review_with("high").risk_score == 10
+    assert review_with("high").risk_band == "Moderate"
+    assert review_with("high", "high", "medium", "low").risk_band == "High"
+    assert review_with(*(["high"] * 5)).risk_band == "Critical"
+    assert review_with(*(["high"] * 20)).risk_score == 100
+    assert review_with("low", "low").risk_score == 2

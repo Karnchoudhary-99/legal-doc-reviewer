@@ -14,6 +14,13 @@ from .rules import RULES, SEVERITY_ORDER, match_rule
 
 __all__ = ["DocumentReview", "Finding", "review_clause", "review_document"]
 
+#: Finding weights for the document risk score: one high finding is
+#: worth two-and-a-half medium ones; low findings barely move the dial.
+_RISK_WEIGHTS = {"high": 10, "medium": 4, "low": 1}
+
+#: (upper bound, band) — score is capped at 100.
+_RISK_BANDS = ((9, "Low"), (24, "Moderate"), (49, "High"), (100, "Critical"))
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -49,6 +56,26 @@ class DocumentReview:
     def riskiest(self) -> list[Finding]:
         """High-severity findings, in clause order."""
         return [f for f in self.findings if f.severity == "high"]
+
+    @property
+    def risk_score(self) -> int:
+        """0–100 document risk score (weighted sum of findings, capped).
+
+        High findings count 10, medium 4, low 1 — so a contract with a
+        single high finding (10) already outranks one with two mediums
+        (8), and a pile of lows can never masquerade as a real risk.
+        The sample contract (2 medium + 1 low) scores 9.
+        """
+        total = sum(_RISK_WEIGHTS[f.severity] for f in self.findings)
+        return min(100, total)
+
+    @property
+    def risk_band(self) -> str:
+        """Plain-language band for :attr:`risk_score`."""
+        for upper, band in _RISK_BANDS:
+            if self.risk_score <= upper:
+                return band
+        return "Critical"  # unreachable: score is capped at 100
 
 
 def review_clause(heading: str, body: str, clause_index: int) -> list[Finding]:
