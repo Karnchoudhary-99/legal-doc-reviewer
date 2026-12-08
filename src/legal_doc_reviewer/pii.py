@@ -72,6 +72,7 @@ class PIIFinding:
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 _PHONE = re.compile(
+    r"(?<![0-9A-Za-z])"  # never start mid-number (IBAN/card tail)
     r"(?:\+?1[-.\s]?)?"
     r"(?:\(?\d{3}\)?[-.\s]?)"
     r"\d{3}[-.\s]?\d{4}\b"
