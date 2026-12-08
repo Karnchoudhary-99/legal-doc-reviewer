@@ -1,0 +1,30 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//legal-doc-reviewer//Obligations//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Obligations — sample-dated-contract.txt
+BEGIN:VEVENT
+UID:b30386baf6bdf285eda6adb8e12f67121488ab34@legal-doc-reviewer
+DTSTAMP:20261208T161458Z
+DTSTART;VALUE=DATE:20270101
+SUMMARY:Acme: Acme shall deliver the final report by 1 January 2027.
+DESCRIPTION:Acme shall deliver the final report by 1 January 2027.\nClause 
+ 2: 1. Delivery\nDeadline as written: by 1 January 2027
+END:VEVENT
+BEGIN:VTODO
+UID:88aecf5e66cce7da108a290ba31c722013df6f1c@legal-doc-reviewer
+DTSTAMP:20261208T161458Z
+SUMMARY:Beta: Beta shall pay all undisputed invoices within 30 days of rece
+ ipt.
+DESCRIPTION:Beta shall pay all undisputed invoices within 30 days of receip
+ t.\nClause 3: 2. Payment\nDeadline as written: within 30 days
+END:VTODO
+BEGIN:VTODO
+UID:143e287bead73178237d97f30ae904bd409e57a8@legal-doc-reviewer
+DTSTAMP:20261208T161458Z
+SUMMARY:Beta: Beta shall send a status update every month.
+DESCRIPTION:Beta shall send a status update every month.\nClause 3: 2. Paym
+ ent\nDeadline as written: every month
+END:VTODO
+END:VCALENDAR
