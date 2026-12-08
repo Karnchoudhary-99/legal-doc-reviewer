@@ -257,3 +257,103 @@ RULES.append(
         ),
     )
 )
+
+# ---- Payment terms / confidentiality / IP / misc -----------------------
+RULES.extend(
+    [
+        Rule(
+            id="long-payment-terms",
+            title="Very long payment terms (90+ days)",
+            category="payment",
+            severity="low",
+            patterns=(
+                r"within (?:9[0-9]|1[0-9]{2}) days of (?:receipt|invoice)",
+                r"net (?:90|120)\b",
+                r"payable (?:within )?(?:9[0-9]|1[0-9]{2}) days",
+            ),
+            explanation=(
+                "Getting paid 90 days or more after invoicing ties up cash "
+                "for a whole quarter — a real cost for a small supplier."
+            ),
+            suggestion=(
+                "Ask for net 30 terms, or milestone payments as work is "
+                "delivered."
+            ),
+        ),
+        Rule(
+            id="perpetual-confidentiality",
+            title="Perpetual confidentiality obligation",
+            category="confidentiality",
+            severity="low",
+            patterns=(
+                r"confidentiality.{0,80}(?:in perpetuity|indefinitely|for an indefinite period)",
+                r"obligations? of confidentiality.{0,60}survive.{0,40}in perpetuity",
+            ),
+            explanation=(
+                "Confidentiality that never expires is hard to comply with "
+                "forever — staff change, and information ages."
+            ),
+            suggestion=(
+                "Time-box confidentiality (for example 3–5 years after "
+                "disclosure), keeping trade secrets perpetual instead."
+            ),
+        ),
+        Rule(
+            id="broad-ip-assignment",
+            title="Broad IP assignment (all work product)",
+            category="ip",
+            severity="high",
+            patterns=(
+                r"all (?:right, title and interest|intellectual property).{0,80}(?:shall be|is) the sole (?:and exclusive )?property",
+                r"assigns? all right, title and interest in (?:and to )?all work product",
+                r"work made for hire.{0,60}all (?:inventions|intellectual property|work product)",
+            ),
+            explanation=(
+                "Everything created — even background IP or work done "
+                "outside the project — is assigned away, with nothing "
+                "retained."
+            ),
+            suggestion=(
+                "Limit the assignment to deliverables created for this "
+                "engagement, and keep a licence back for your pre-existing "
+                "IP and general know-how."
+            ),
+        ),
+        Rule(
+            id="unilateral-amendment",
+            title="Unilateral amendment without notice",
+            category="general",
+            severity="high",
+            patterns=(
+                r"may (?:amend|modify|change).{0,80}(?:at any time|in (?:its|their) sole discretion).{0,40}without (?:prior )?notice",
+                r"reserves? the right to (?:amend|modify|change).{0,60}(?:at any time|without notice)",
+            ),
+            explanation=(
+                "One side can rewrite the deal after signing, without even "
+                "telling the other side."
+            ),
+            suggestion=(
+                "Require written notice and the other party's consent for "
+                "any amendment."
+            ),
+        ),
+        Rule(
+            id="non-compete",
+            title="Non-compete restriction",
+            category="general",
+            severity="medium",
+            patterns=(
+                r"shall not (?:directly or indirectly )?compete",
+                r"non-?compete.{0,60}for (?:a period of )?\d+ (?:months|years)",
+            ),
+            explanation=(
+                "A non-compete limits what you can do after the contract "
+                "ends — its scope and length matter more than its presence."
+            ),
+            suggestion=(
+                "Narrow it to named competitors and a short period, and "
+                "check it is enforceable in the governing-law jurisdiction."
+            ),
+        ),
+    ]
+)
