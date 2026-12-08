@@ -34,7 +34,8 @@ def test_split_clauses_joins_wrapped_lines():
 
 def test_cli_review_lists_clauses():
     out = subprocess.run(
-        [sys.executable, "-m", "legal_doc_reviewer.cli", "review", str(FIXTURE)],
+        [sys.executable, "-m", "legal_doc_reviewer.cli", "review",
+         "--clauses", str(FIXTURE)],
         capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1],
         env={"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
     )
