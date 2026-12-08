@@ -16,6 +16,7 @@ from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .diff import diff_documents, render_diff_json, render_diff_markdown
+from .ical import render_calendar
 from .ingest import UnsupportedFormatError, load_text
 from .obligations import (
     extract_obligations,
@@ -97,6 +98,7 @@ def _cmd_obligations(
     as_json: bool,
     report_md: Path | None,
     report_json: Path | None,
+    calendar: Path | None = None,
 ) -> int:
     try:
         text = load_text(path)
@@ -135,6 +137,9 @@ def _cmd_obligations(
     if report_json is not None:
         _write_report(report_json, render_obligations_json(obligations, path))
         print(f"  report written: {report_json}")
+    if calendar is not None:
+        _write_report(calendar, render_calendar(obligations, path))
+        print(f"  calendar written: {calendar}")
     return 0
 
 
@@ -503,6 +508,12 @@ def main(argv: list[str] | None = None) -> int:
         "--report-json", type=Path, default=None, metavar="PATH",
         help="Also write the obligations as a JSON report to PATH.",
     )
+    obligations_cmd.add_argument(
+        "--calendar", type=Path, default=None, metavar="PATH",
+        help="Also write the obligations as an iCalendar (.ics) file to "
+        "PATH: dated obligations become all-day events, the rest become "
+        "to-dos.",
+    )
 
     redact_cmd = sub.add_parser(
         "redact",
@@ -589,6 +600,7 @@ def main(argv: list[str] | None = None) -> int:
             args.as_json,
             args.report_md,
             args.report_json,
+            args.calendar,
         )
     if args.command == "redact":
         if not args.file.is_file():
