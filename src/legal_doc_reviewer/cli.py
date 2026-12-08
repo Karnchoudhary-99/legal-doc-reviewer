@@ -68,6 +68,11 @@ def _cmd_redact(
     if output is None:
         output = path.with_name(f"{path.stem}.redacted.txt")
 
+    def note(message: str) -> None:
+        # In --json mode stdout must stay parseable JSON; status notes
+        # go to stderr instead.
+        print(message, file=sys.stderr if as_json else sys.stdout)
+
     if as_json:
         print(render_pii_json(findings, path))
     else:
@@ -80,10 +85,10 @@ def _cmd_redact(
         if not findings:
             print("  Nothing to redact.")
     _write_report(output, redacted)
-    print(f"  redacted copy written: {output}")
+    note(f"  redacted copy written: {output}")
     if report_md is not None:
         _write_report(report_md, render_pii_markdown(findings, path))
-        print(f"  report written: {report_md}")
+        note(f"  report written: {report_md}")
     return 0
 
 
