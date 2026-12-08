@@ -163,12 +163,31 @@ def _deadline(sentence: str) -> tuple[str, str, int | None, str | None, str | No
 
 
 def _actor(sentence: str, verb_start: int) -> str:
-    """Party phrase nearest before the obligating verb, or "unspecified"."""
+    """Party phrase nearest before the obligating verb, or "unspecified".
+
+    A bare capitalised word only counts as a party when it is not a
+    common sentence word ("This", "Neither", "On", …).
+    """
     before = sentence[:verb_start]
     candidates = list(_PARTIES.finditer(before))
-    if not candidates:
-        return "unspecified"
-    return candidates[-1].group(0)
+    while candidates:
+        actor = candidates.pop().group(0)
+        if " " not in actor and actor.lower() in _NON_PARTY_WORDS:
+            continue
+        return actor
+    return "unspecified"
+
+
+#: Capitalised words that are not party names, for the actor matcher.
+_NON_PARTY_WORDS = frozenset(
+    {
+        "this", "that", "the", "each", "neither", "on", "in", "all", "no",
+        "any", "if", "when", "upon", "under", "per", "for", "with",
+        "without", "and", "or", "but", "not", "by", "from", "to", "at",
+        "as", "is", "are", "was", "were", "be", "been", "it", "its",
+        "their", "his", "her", "our", "your", "my", "an", "a",
+    }
+)
 
 
 def _sentences(body: str) -> list[str]:
@@ -205,6 +224,8 @@ def extract_obligations(text: str) -> list[Obligation]:
                 continue
             if _NEGATED_VERB.match(sentence[verb.end():]):
                 continue  # "shall not …" is a prohibition, not an obligation
+            if re.search(r"\bneither\b", sentence[: verb.start()], re.IGNORECASE):
+                continue  # "Neither party shall …" negates the whole sentence
             deadline_text, kind, days, date, recurring = _deadline(sentence)
             found.append(
                 Obligation(
