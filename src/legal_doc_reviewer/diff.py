@@ -23,11 +23,13 @@ Matching is deliberately conservative and explainable:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .clauses import split_clauses
+from .rules import Rule
+from .scoring import DocumentReview, Finding, review_document
 
-__all__ = ["ClauseDiff", "diff_clauses"]
+__all__ = ["ClauseDiff", "ContractDiff", "diff_clauses", "diff_documents"]
 
 #: Minimum token-Jaccard similarity to pair two clauses by body text.
 _SIMILARITY_THRESHOLD = 0.5
@@ -153,3 +155,91 @@ def diff_clauses(
                 )
             )
     return entries
+
+
+@dataclass(frozen=True)
+class ContractDiff:
+    """The full diff of two contract versions, with the risk delta.
+
+    ``findings_added`` are findings the new version introduces (a new
+    clause, or a reworded clause that now trips a rule); ``findings_removed``
+    are findings the new version resolves. Comparing rule ids per clause —
+    not whole-document counts — so a fix in one clause and a new risk in
+    another do not cancel each other out in the report.
+    """
+
+    entries: list[ClauseDiff]
+    old_review: DocumentReview
+    new_review: DocumentReview
+    findings_added: list[Finding] = field(default_factory=list)
+    findings_removed: list[Finding] = field(default_factory=list)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        """Clauses per diff kind (only kinds that occur)."""
+        out: dict[str, int] = {}
+        for entry in self.entries:
+            out[entry.kind] = out.get(entry.kind, 0) + 1
+        return out
+
+    @property
+    def risk_change(self) -> int:
+        """New risk score minus old risk score (negative = safer)."""
+        return self.new_review.risk_score - self.old_review.risk_score
+
+
+def _findings_by_clause(
+    review: DocumentReview,
+) -> dict[int, dict[str, Finding]]:
+    """Findings grouped by clause index, keyed by rule id."""
+    grouped: dict[int, dict[str, Finding]] = {}
+    for finding in review.findings:
+        grouped.setdefault(finding.clause_index, {})[finding.rule_id] = finding
+    return grouped
+
+
+def diff_documents(
+    old_text: str, new_text: str, rules: list[Rule] | None = None
+) -> ContractDiff:
+    """Diff two contract versions: clause pairing + findings delta.
+
+    *rules* defaults to the built-in library; pass a custom list (e.g.
+    built-ins plus user rules from ``--rules``) to diff with the same
+    rules the ``review`` command would use.
+    """
+    entries = diff_clauses(old_text, new_text)
+    old_review = review_document(old_text, rules=rules)
+    new_review = review_document(new_text, rules=rules)
+    old_by_clause = _findings_by_clause(old_review)
+    new_by_clause = _findings_by_clause(new_review)
+
+    added: list[Finding] = []
+    removed: list[Finding] = []
+    for entry in entries:
+        old_rules = (
+            old_by_clause.get(entry.old_index, {})
+            if entry.old_index is not None
+            else {}
+        )
+        new_rules = (
+            new_by_clause.get(entry.new_index, {})
+            if entry.new_index is not None
+            else {}
+        )
+        added.extend(
+            finding
+            for rule_id, finding in new_rules.items()
+            if rule_id not in old_rules
+        )
+        removed.extend(
+            finding
+            for rule_id, finding in old_rules.items()
+            if rule_id not in new_rules
+        )
+    return ContractDiff(
+        entries=entries,
+        old_review=old_review,
+        new_review=new_review,
+        findings_added=added,
+        findings_removed=removed,
+    )
