@@ -39,6 +39,41 @@ def test_obligations_json_is_parseable(capsys):
     assert second["deadline_kind"] == "none"
 
 
+def test_obligations_calendar_file(tmp_path, capsys):
+    calendar = tmp_path / "deadlines.ics"
+    assert (
+        main([
+            "obligations", str(FIXTURES / "sample_contract.txt"),
+            "--calendar", str(calendar),
+        ])
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert f"calendar written: {calendar}" in out
+    text = calendar.read_bytes().decode("utf-8")  # keep CRLF intact
+    assert text.startswith("BEGIN:VCALENDAR\r\n")
+    assert "BEGIN:VTODO" in text  # both fixture obligations are undated
+    assert "BEGIN:VEVENT" not in text
+    assert "within 30 days" in text
+    assert text.endswith("END:VCALENDAR\r\n")
+
+
+def test_obligations_calendar_with_dated_obligation(tmp_path):
+    contract = tmp_path / "contract.txt"
+    contract.write_text(
+        "1. Delivery\n"
+        "Acme shall deliver the report by 1 January 2027.\n"
+    )
+    calendar = tmp_path / "deadlines.ics"
+    assert (
+        main(["obligations", str(contract), "--calendar", str(calendar)])
+        == 0
+    )
+    text = calendar.read_text(encoding="utf-8")
+    assert "BEGIN:VEVENT" in text
+    assert "DTSTART;VALUE=DATE:20270101" in text
+
+
 def test_obligations_report_files(tmp_path, capsys):
     report_md = tmp_path / "obligations.md"
     report_json = tmp_path / "obligations.json"
