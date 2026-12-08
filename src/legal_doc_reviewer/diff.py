@@ -22,8 +22,10 @@ Matching is deliberately conservative and explainable:
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .clauses import split_clauses
 from .rules import Rule
@@ -243,3 +245,110 @@ def diff_documents(
         findings_added=added,
         findings_removed=removed,
     )
+
+
+def diff_to_dict(diff: ContractDiff, old_source: str | Path, new_source: str | Path) -> dict:
+    """Serialize *diff* (as written by ``--report-json``)."""
+    return {
+        "old_file": str(old_source),
+        "new_file": str(new_source),
+        "old_risk_score": diff.old_review.risk_score,
+        "old_risk_band": diff.old_review.risk_band,
+        "new_risk_score": diff.new_review.risk_score,
+        "new_risk_band": diff.new_review.risk_band,
+        "risk_change": diff.risk_change,
+        "counts": diff.counts,
+        "entries": [
+            {
+                "kind": entry.kind,
+                "heading": entry.heading,
+                "old_clause": entry.old_index,
+                "new_clause": entry.new_index,
+            }
+            for entry in diff.entries
+        ],
+        "findings_added": [
+            {
+                "rule": f.rule_id,
+                "title": f.title,
+                "severity": f.severity,
+                "clause": f.clause_index,
+                "clause_heading": f.clause_heading,
+                "excerpt": f.excerpt,
+            }
+            for f in diff.findings_added
+        ],
+        "findings_removed": [
+            {
+                "rule": f.rule_id,
+                "title": f.title,
+                "severity": f.severity,
+                "clause": f.clause_index,
+                "clause_heading": f.clause_heading,
+                "excerpt": f.excerpt,
+            }
+            for f in diff.findings_removed
+        ],
+    }
+
+
+def render_diff_json(
+    diff: ContractDiff, old_source: str | Path, new_source: str | Path
+) -> str:
+    """Render *diff* as a JSON string (2-space indent)."""
+    return json.dumps(diff_to_dict(diff, old_source, new_source), indent=2)
+
+
+def render_diff_markdown(
+    diff: ContractDiff, old_source: str | Path, new_source: str | Path
+) -> str:
+    """Render *diff* as a Markdown report."""
+    lines: list[str] = [
+        f"# Contract diff: {Path(old_source).name} → {Path(new_source).name}",
+        "",
+        f"Old risk: **{diff.old_review.risk_score} "
+        f"({diff.old_review.risk_band})** — new risk: "
+        f"**{diff.new_review.risk_score} ({diff.new_review.risk_band})** — "
+        f"change: **{diff.risk_change:+d}**",
+        "",
+    ]
+    lines.append("## Clauses")
+    lines.append("")
+    lines.append("| Change | Clause | Old | New |")
+    lines.append("| ------ | ------ | --: | --: |")
+    for entry in diff.entries:
+        heading = entry.heading or "(preamble)"
+        old_no = str(entry.old_index) if entry.old_index is not None else "—"
+        new_no = str(entry.new_index) if entry.new_index is not None else "—"
+        lines.append(f"| {entry.kind} | {heading} | {old_no} | {new_no} |")
+    lines.append("")
+    if diff.findings_added:
+        lines.append("## New risks introduced")
+        lines.append("")
+        for finding in diff.findings_added:
+            heading = finding.clause_heading or f"Clause {finding.clause_index}"
+            lines.append(
+                f"- **{finding.severity.upper()}** {finding.title} "
+                f"(clause {finding.clause_index}: {heading}) — "
+                f"matched {finding.excerpt!r}"
+            )
+        lines.append("")
+    if diff.findings_removed:
+        lines.append("## Risks resolved")
+        lines.append("")
+        for finding in diff.findings_removed:
+            heading = finding.clause_heading or f"Clause {finding.clause_index}"
+            lines.append(
+                f"- **{finding.severity.upper()}** {finding.title} "
+                f"(clause {finding.clause_index}: {heading})"
+            )
+        lines.append("")
+    if not diff.findings_added and not diff.findings_removed:
+        lines.append("No findings appeared or disappeared.")
+        lines.append("")
+    lines.append(
+        "> This is a pattern-based review aid, not legal advice. "
+        "Have a lawyer read the contract before signing."
+    )
+    lines.append("")
+    return "\n".join(lines)
