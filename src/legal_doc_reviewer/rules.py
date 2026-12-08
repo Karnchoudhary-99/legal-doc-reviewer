@@ -343,7 +343,7 @@ RULES.extend(
             category="general",
             severity="medium",
             patterns=(
-                r"shall not (?:directly or indirectly )?compete",
+                r"shall not (?:(?:directly|indirectly|directly or indirectly) )?compete",
                 r"non-?compete.{0,60}for (?:a period of )?\d+ (?:months|years)",
             ),
             explanation=(
