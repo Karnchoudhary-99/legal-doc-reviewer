@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .ingest import load_text, supported_suffixes
 from .report import filter_findings, render_markdown, review_to_dict
+from .rules import Rule
 from .scoring import DocumentReview, review_document
 
 __all__ = ["BatchReview", "FileReview", "review_directory"]
@@ -144,7 +145,9 @@ class BatchReview:
         )
 
 
-def review_directory(directory: str | Path) -> BatchReview:
+def review_directory(
+    directory: str | Path, rules: list[Rule] | None = None
+) -> BatchReview:
     """Review every supported contract file in *directory* (sorted, flat).
 
     Raises ``NotADirectoryError`` when *directory* is not a directory.
@@ -167,6 +170,6 @@ def review_directory(directory: str | Path) -> BatchReview:
             batch.failed.append(path)
             continue
         batch.results.append(
-            FileReview(path=path, review=review_document(text))
+            FileReview(path=path, review=review_document(text, rules=rules))
         )
     return batch

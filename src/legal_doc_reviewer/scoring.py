@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from .categories import classify_clause
 from .clauses import split_clauses
-from .rules import RULES, SEVERITY_ORDER, match_rule
+from .rules import RULES, SEVERITY_ORDER, Rule, match_rule
 
 __all__ = ["DocumentReview", "Finding", "review_clause", "review_document"]
 
@@ -81,11 +81,18 @@ class DocumentReview:
         return "Critical"  # unreachable: score is capped at 100
 
 
-def review_clause(heading: str, body: str, clause_index: int) -> list[Finding]:
-    """Run every rule over one clause; findings sorted worst-first."""
+def review_clause(
+    heading: str, body: str, clause_index: int, rules: list[Rule] | None = None
+) -> list[Finding]:
+    """Run every rule over one clause; findings sorted worst-first.
+
+    *rules* defaults to the built-in library; pass ``[*RULES, *custom]``
+    to include user-defined rules (see ``custom_rules``).
+    """
+    rules = RULES if rules is None else rules
     text = f"{heading} {body}".strip()
     findings: list[Finding] = []
-    for rule in RULES:
+    for rule in rules:
         excerpt = match_rule(rule, text)
         if excerpt is None:
             continue
@@ -106,15 +113,15 @@ def review_clause(heading: str, body: str, clause_index: int) -> list[Finding]:
     return findings
 
 
-def review_document(text: str) -> DocumentReview:
-    """Split *text* into clauses and review each one."""
+def review_document(text: str, rules: list[Rule] | None = None) -> DocumentReview:
+    """Split *text* into clauses and review each one (see ``review_clause``)."""
     findings: list[Finding] = []
     clauses = split_clauses(text)
     breakdown: dict[str, int] = {}
     for index, (heading, body) in enumerate(clauses, 1):
         category = classify_clause(heading, body)
         breakdown[category] = breakdown.get(category, 0) + 1
-        findings.extend(review_clause(heading, body, index))
+        findings.extend(review_clause(heading, body, index, rules=rules))
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.clause_index))
     return DocumentReview(
         clauses_reviewed=len(clauses),
