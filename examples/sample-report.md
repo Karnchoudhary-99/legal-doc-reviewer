@@ -1,7 +1,16 @@
 # Contract review: sample_contract.txt
 
 Source: `tests/fixtures/sample_contract.txt`
-Clauses reviewed: **5** — findings: **3**
+Clauses reviewed: **5** — findings: **3** — risk: **9 (Low)**
+
+## Clauses by category
+
+| Category | Clauses |
+| -------- | ------: |
+| liability | 1 |
+| termination | 1 |
+| payment | 1 |
+| general | 2 |
 
 ## Summary
 

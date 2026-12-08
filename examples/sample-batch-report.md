@@ -11,7 +11,16 @@ Contracts reviewed: **3** — skipped: **0** — findings: **9**
 ## File: sample_contract.docx
 
 Source: `tests/fixtures/sample_contract.docx`
-Clauses reviewed: **5** — findings: **3**
+Clauses reviewed: **5** — findings: **3** — risk: **9 (Low)**
+
+## Clauses by category
+
+| Category | Clauses |
+| -------- | ------: |
+| liability | 1 |
+| termination | 1 |
+| payment | 1 |
+| general | 2 |
 
 ## Summary
 
@@ -50,7 +59,16 @@ Clauses reviewed: **5** — findings: **3**
 ## File: sample_contract.pdf
 
 Source: `tests/fixtures/sample_contract.pdf`
-Clauses reviewed: **5** — findings: **3**
+Clauses reviewed: **5** — findings: **3** — risk: **9 (Low)**
+
+## Clauses by category
+
+| Category | Clauses |
+| -------- | ------: |
+| liability | 1 |
+| termination | 1 |
+| payment | 1 |
+| general | 2 |
 
 ## Summary
 
@@ -89,7 +107,16 @@ Clauses reviewed: **5** — findings: **3**
 ## File: sample_contract.txt
 
 Source: `tests/fixtures/sample_contract.txt`
-Clauses reviewed: **5** — findings: **3**
+Clauses reviewed: **5** — findings: **3** — risk: **9 (Low)**
+
+## Clauses by category
+
+| Category | Clauses |
+| -------- | ------: |
+| liability | 1 |
+| termination | 1 |
+| payment | 1 |
+| general | 2 |
 
 ## Summary
 

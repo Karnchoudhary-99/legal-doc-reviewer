@@ -1,0 +1,29 @@
+{
+  "rules": [
+    {
+      "category": "general",
+      "exclusions": [
+        "arbitration is optional"
+      ],
+      "explanation": "Arbitration in California is expensive and slow for an out-of-state party.",
+      "id": "no-arbitration-ca",
+      "patterns": [
+        "arbitrat\\w+.{0,60}california"
+      ],
+      "severity": "medium",
+      "suggestion": "Ask for arbitration in your home state, or for disputes to be heard in court.",
+      "title": "Arbitration in California"
+    },
+    {
+      "category": "payment",
+      "explanation": "Getting paid 60+ days after invoicing ties up cash for a whole quarter.",
+      "id": "net-30-required",
+      "patterns": [
+        "net (?:60|90|120)\\b"
+      ],
+      "severity": "low",
+      "suggestion": "Ask for net 30 terms, or milestone payments as work is delivered.",
+      "title": "Payment terms longer than net 30"
+    }
+  ]
+}

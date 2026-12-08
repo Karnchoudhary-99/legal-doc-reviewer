@@ -1,6 +1,6 @@
 # Golden-set evaluation
 
-Cases: **28** — exact match: **28/28 (100%)**
+Cases: **33** — exact match: **33/33 (100%)**
 Micro precision: **1.000** — recall: **1.000** — F1: **1.000**
 
 | Rule | TP | FP | FN | Precision | Recall | F1 |

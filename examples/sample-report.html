@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Contract review: sample_contract.txt</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2em auto;
+       padding: 0 1em; color: #1a1a1a; }
+table { border-collapse: collapse; margin: 0.5em 0 1.5em; }
+th, td { border: 1px solid #ccc; padding: 0.35em 0.8em; text-align: left; }
+th { background: #f0f0f0; }
+.finding { border-left: 4px solid #888; padding: 0.2em 0 0.2em 0.8em;
+           margin: 1em 0; }
+.finding.high { border-color: #c0392b; }
+.finding.medium { border-color: #d98c00; }
+.finding.low { border-color: #2e7d32; }
+.badge { font-weight: bold; text-transform: uppercase; font-size: 0.85em; }
+.disclaimer { color: #555; font-size: 0.9em; }
+</style></head><body>
+<h1>Contract review: sample_contract.txt</h1>
+<p>Source: <code>tests/fixtures/sample_contract.txt</code></p>
+<p>Clauses reviewed: <strong>5</strong> — findings: <strong>3</strong> — risk: <strong>9 (Low)</strong></p>
+<h2>Summary</h2><table><tr><th>Severity</th><th>Findings</th></tr>
+<tr><td>medium</td><td>2</td></tr>
+<tr><td>low</td><td>1</td></tr>
+</table>
+<h2>Clauses by category</h2><table><tr><th>Category</th><th>Clauses</th></tr>
+<tr><td>liability</td><td>1</td></tr>
+<tr><td>termination</td><td>1</td></tr>
+<tr><td>payment</td><td>1</td></tr>
+<tr><td>general</td><td>2</td></tr>
+</table>
+<h2>Medium severity</h2>
+<div class="finding medium"><h3>Steep late-payment interest (1%+/month) (clause 3: 2. Payment)</h3><p><span class="badge">medium</span> Rule: <code>steep-late-interest</code> (payment)</p><p>Matched: <code>interest at 1.5% per month</code></p><p>Why it matters: Late-payment interest of 1% per month is 12% a year or more — expensive for a short delay, and it compounds the cost of any genuine invoice dispute.</p><p>Suggested rewrite: Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts.</p></div>
+<div class="finding medium"><h3>Termination for convenience (clause 5: 4. Termination)</h3><p><span class="badge">medium</span> Rule: <code>termination-for-convenience</code> (termination)</p><p>Matched: <code>Termination Either party may terminate this agreement for convenience</code></p><p>Why it matters: Either side can walk away without a breach — the work, investment or pipeline built around the contract can be ended at will.</p><p>Suggested rewrite: Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done.</p></div>
+<h2>Low severity</h2>
+<div class="finding low"><h3>All fees become immediately due on termination (clause 5: 4. Termination)</h3><p><span class="badge">low</span> Rule: <code>immediate-payment-on-termination</code> (termination)</p><p>Matched: <code>all unpaid fees become immediately due</code></p><p>Why it matters: Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.</p><p>Suggested rewrite: Limit acceleration to fees for work already delivered and accepted.</p></div>
+<p class="disclaimer">This is a pattern-based review aid, not legal advice. Have a lawyer read the contract before signing.</p>
+</body></html>

@@ -7,6 +7,8 @@
     "medium": 6,
     "low": 3
   },
+  "risk_score": 27,
+  "risk_band": "High",
   "files": [
     {
       "file": "tests/fixtures/sample_contract.docx",
@@ -14,6 +16,14 @@
       "counts": {
         "medium": 2,
         "low": 1
+      },
+      "risk_score": 9,
+      "risk_band": "Low",
+      "categories": {
+        "general": 2,
+        "payment": 1,
+        "liability": 1,
+        "termination": 1
       },
       "findings": [
         {
@@ -58,6 +68,14 @@
         "medium": 2,
         "low": 1
       },
+      "risk_score": 9,
+      "risk_band": "Low",
+      "categories": {
+        "general": 2,
+        "payment": 1,
+        "liability": 1,
+        "termination": 1
+      },
       "findings": [
         {
           "rule": "steep-late-interest",
@@ -100,6 +118,14 @@
       "counts": {
         "medium": 2,
         "low": 1
+      },
+      "risk_score": 9,
+      "risk_band": "Low",
+      "categories": {
+        "general": 2,
+        "payment": 1,
+        "liability": 1,
+        "termination": 1
       },
       "findings": [
         {
