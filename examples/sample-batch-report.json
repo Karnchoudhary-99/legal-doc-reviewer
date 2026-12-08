@@ -1,0 +1,143 @@
+{
+  "directory": "tests/fixtures",
+  "files_reviewed": 3,
+  "files_skipped": 0,
+  "total_findings": 9,
+  "counts": {
+    "medium": 6,
+    "low": 3
+  },
+  "files": [
+    {
+      "file": "tests/fixtures/sample_contract.docx",
+      "clauses": 5,
+      "counts": {
+        "medium": 2,
+        "low": 1
+      },
+      "findings": [
+        {
+          "rule": "steep-late-interest",
+          "title": "Steep late-payment interest (1%+/month)",
+          "category": "payment",
+          "severity": "medium",
+          "clause": 3,
+          "clause_heading": "2. Payment",
+          "excerpt": "interest at 1.5% per month",
+          "explanation": "Late-payment interest of 1% per month is 12% a year or more \u2014 expensive for a short delay, and it compounds the cost of any genuine invoice dispute.",
+          "suggestion": "Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts."
+        },
+        {
+          "rule": "termination-for-convenience",
+          "title": "Termination for convenience",
+          "category": "termination",
+          "severity": "medium",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "Termination Either party may terminate this agreement for convenience",
+          "explanation": "Either side can walk away without a breach \u2014 the work, investment or pipeline built around the contract can be ended at will.",
+          "suggestion": "Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done."
+        },
+        {
+          "rule": "immediate-payment-on-termination",
+          "title": "All fees become immediately due on termination",
+          "category": "termination",
+          "severity": "low",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "all unpaid fees become immediately due",
+          "explanation": "Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.",
+          "suggestion": "Limit acceleration to fees for work already delivered and accepted."
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/sample_contract.pdf",
+      "clauses": 5,
+      "counts": {
+        "medium": 2,
+        "low": 1
+      },
+      "findings": [
+        {
+          "rule": "steep-late-interest",
+          "title": "Steep late-payment interest (1%+/month)",
+          "category": "payment",
+          "severity": "medium",
+          "clause": 3,
+          "clause_heading": "2. Payment",
+          "excerpt": "interest at 1.5% per month",
+          "explanation": "Late-payment interest of 1% per month is 12% a year or more \u2014 expensive for a short delay, and it compounds the cost of any genuine invoice dispute.",
+          "suggestion": "Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts."
+        },
+        {
+          "rule": "termination-for-convenience",
+          "title": "Termination for convenience",
+          "category": "termination",
+          "severity": "medium",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "Termination Either party may terminate this agreement for convenience",
+          "explanation": "Either side can walk away without a breach \u2014 the work, investment or pipeline built around the contract can be ended at will.",
+          "suggestion": "Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done."
+        },
+        {
+          "rule": "immediate-payment-on-termination",
+          "title": "All fees become immediately due on termination",
+          "category": "termination",
+          "severity": "low",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "all unpaid fees become immediately due",
+          "explanation": "Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.",
+          "suggestion": "Limit acceleration to fees for work already delivered and accepted."
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/sample_contract.txt",
+      "clauses": 5,
+      "counts": {
+        "medium": 2,
+        "low": 1
+      },
+      "findings": [
+        {
+          "rule": "steep-late-interest",
+          "title": "Steep late-payment interest (1%+/month)",
+          "category": "payment",
+          "severity": "medium",
+          "clause": 3,
+          "clause_heading": "2. Payment",
+          "excerpt": "interest at 1.5% per month",
+          "explanation": "Late-payment interest of 1% per month is 12% a year or more \u2014 expensive for a short delay, and it compounds the cost of any genuine invoice dispute.",
+          "suggestion": "Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts."
+        },
+        {
+          "rule": "termination-for-convenience",
+          "title": "Termination for convenience",
+          "category": "termination",
+          "severity": "medium",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "Termination Either party may terminate this agreement for convenience",
+          "explanation": "Either side can walk away without a breach \u2014 the work, investment or pipeline built around the contract can be ended at will.",
+          "suggestion": "Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done."
+        },
+        {
+          "rule": "immediate-payment-on-termination",
+          "title": "All fees become immediately due on termination",
+          "category": "termination",
+          "severity": "low",
+          "clause": 5,
+          "clause_heading": "4. Termination",
+          "excerpt": "all unpaid fees become immediately due",
+          "explanation": "Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.",
+          "suggestion": "Limit acceleration to fees for work already delivered and accepted."
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failed": []
+}

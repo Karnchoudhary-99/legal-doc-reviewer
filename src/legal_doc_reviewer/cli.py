@@ -1,65 +1,53 @@
-"""Command-line interface: ``legal-doc-reviewer review <file>``."""
+"""Command-line interface: ``legal-doc-reviewer review <file>``.
+
+Exit codes: 0 = review done (and, with ``--fail-on``, no finding at or
+above the threshold); 1 = ``--fail-on`` tripped; 2 = usage / input error.
+"""
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
 from . import __version__
+from .batch import review_directory
 from .clauses import split_clauses
-from .ingest import UnsupportedFormatError, load_text, supported_suffixes
-from .scoring import review_document
+from .eval import evaluate, render_markdown as render_eval_markdown
+from .ingest import UnsupportedFormatError, load_text
+from .report import filter_findings, render_json, render_markdown
+from .rules import SEVERITY_ORDER
+from .scoring import DocumentReview, review_document
 
 _SEVERITY_MARK = {"high": "!!", "medium": " !", "low": "  "}
+_SEVERITY_CHOICES = ("high", "medium", "low")
 
 
-def _cmd_review(path: Path, show_clauses: bool, as_json: bool) -> int:
-    try:
-        text = load_text(path)
-    except UnsupportedFormatError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-    review = review_document(text)
+def _write_report(path: Path, content: str) -> None:
+    path.write_text(content, encoding="utf-8")
 
-    if as_json:
-        print(
-            json.dumps(
-                {
-                    "file": str(path),
-                    "clauses": review.clauses_reviewed,
-                    "counts": review.counts,
-                    "findings": [
-                        {
-                            "rule": f.rule_id,
-                            "title": f.title,
-                            "category": f.category,
-                            "severity": f.severity,
-                            "clause": f.clause_index,
-                            "clause_heading": f.clause_heading,
-                            "excerpt": f.excerpt,
-                            "explanation": f.explanation,
-                            "suggestion": f.suggestion,
-                        }
-                        for f in review.findings
-                    ],
-                },
-                indent=2,
-            )
-        )
-        return 0
 
-    print(f"{path}: {review.clauses_reviewed} clause(s), "
-          f"{len(review.findings)} finding(s)")
-    if review.counts:
-        summary = ", ".join(
-            f"{n} {sev}" for sev, n in sorted(review.counts.items())
-        )
-        print(f"  severity: {summary}")
+def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
+    """True when *review* has a finding at or above the ``--fail-on`` level."""
+    if fail_on is None:
+        return False
+    threshold = SEVERITY_ORDER[fail_on]
+    return any(SEVERITY_ORDER[f.severity] <= threshold for f in review.findings)
+
+
+def _emit_reports(
+    review: DocumentReview, source: Path, report_md: Path | None, report_json: Path | None
+) -> None:
+    """Write the requested report files (Markdown and/or JSON)."""
+    if report_md is not None:
+        _write_report(report_md, render_markdown(review, source))
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_json(review, source))
+        print(f"  report written: {report_json}")
+
+
+def _print_findings(review: DocumentReview, text: str, show_clauses: bool) -> None:
     if show_clauses:
         for i, (heading, body) in enumerate(split_clauses(text), 1):
             title = heading or f"Clause {i}"
@@ -76,7 +64,103 @@ def _cmd_review(path: Path, show_clauses: bool, as_json: bool) -> int:
     if not review.findings:
         print("  No risky clauses found. (This is a pattern check, not "
               "legal advice.)")
+
+
+def _cmd_evaluate(min_f1: float, report_md: Path | None) -> int:
+    report = evaluate()
+    text = render_eval_markdown(report)
+    print(text)
+    if report_md is not None:
+        _write_report(report_md, text)
+        print(f"  report written: {report_md}")
+    if report.f1 < min_f1:
+        print(
+            f"error: golden-set F1 {report.f1:.3f} is below the "
+            f"{min_f1:.3f} threshold",
+            file=sys.stderr,
+        )
+        return 1
     return 0
+
+
+def _cmd_review(
+    path: Path,
+    show_clauses: bool,
+    as_json: bool,
+    min_severity: str | None,
+    fail_on: str | None,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    review = review_document(text)
+    if min_severity is not None:
+        review = filter_findings(review, min_severity)
+
+    if as_json:
+        print(render_json(review, path))
+    else:
+        print(f"{path}: {review.clauses_reviewed} clause(s), "
+              f"{len(review.findings)} finding(s)")
+        if review.counts:
+            summary = ", ".join(
+                f"{n} {sev}" for sev, n in sorted(review.counts.items())
+            )
+            print(f"  severity: {summary}")
+        _print_findings(review, text, show_clauses)
+    _emit_reports(review, path, report_md, report_json)
+    return 1 if _fail_on_tripped(review, fail_on) else 0
+
+
+def _cmd_review_dir(
+    directory: Path,
+    min_severity: str | None,
+    fail_on: str | None,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    batch = review_directory(directory)
+    if min_severity is not None:
+        batch = batch.filtered(min_severity)
+
+    print(f"{directory}: {batch.files_reviewed} contract(s) reviewed, "
+          f"{batch.files_skipped} skipped, "
+          f"{batch.total_findings} finding(s) in total")
+    if batch.total_counts:
+        summary = ", ".join(
+            f"{n} {sev}" for sev, n in sorted(batch.total_counts.items())
+        )
+        print(f"  severity: {summary}")
+    print()
+    print(f"  {'file':<28} {'clauses':>7} {'high':>5} {'medium':>7} {'low':>4}")
+    for result in batch.results:
+        counts = result.review.counts
+        print(
+            f"  {result.path.name:<28} "
+            f"{result.review.clauses_reviewed:>7} "
+            f"{counts.get('high', 0):>5} "
+            f"{counts.get('medium', 0):>7} "
+            f"{counts.get('low', 0):>4}"
+        )
+    for skipped in batch.skipped:
+        print(f"  (skipped {skipped.name}: unsupported format)", file=sys.stderr)
+    for failed in batch.failed:
+        print(f"  (could not read {failed.name})", file=sys.stderr)
+
+    if report_md is not None:
+        _write_report(report_md, batch.render_markdown())
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, batch.render_json())
+        print(f"  report written: {report_json}")
+    return 1 if _fail_on_tripped(batch.combined, fail_on) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,6 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
+
     review = sub.add_parser(
         "review", help="Review a contract file (txt, PDF, or DOCX)."
     )
@@ -98,12 +183,85 @@ def main(argv: list[str] | None = None) -> int:
         "--json", action="store_true", dest="as_json",
         help="Print the review as JSON instead of text.",
     )
+    review.add_argument(
+        "--min-severity", choices=_SEVERITY_CHOICES, default=None,
+        help="Show only findings at or above this severity.",
+    )
+    review.add_argument(
+        "--fail-on", choices=_SEVERITY_CHOICES, default=None,
+        help="Exit 1 if any finding at or above this severity exists.",
+    )
+    review.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the review as a Markdown report to PATH.",
+    )
+    review.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the review as a JSON report to PATH.",
+    )
+
+    review_dir = sub.add_parser(
+        "review-dir",
+        help="Review every supported contract in a folder (non-recursive).",
+    )
+    review_dir.add_argument("directory", type=Path, help="Folder of contracts.")
+    review_dir.add_argument(
+        "--min-severity", choices=_SEVERITY_CHOICES, default=None,
+        help="Show only findings at or above this severity.",
+    )
+    review_dir.add_argument(
+        "--fail-on", choices=_SEVERITY_CHOICES, default=None,
+        help="Exit 1 if any finding at or above this severity exists.",
+    )
+    review_dir.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Write a combined Markdown report for the folder to PATH.",
+    )
+    review_dir.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Write a combined JSON report for the folder to PATH.",
+    )
+
+    evaluate_cmd = sub.add_parser(
+        "evaluate",
+        help="Score the rule library against the golden set (CI gate).",
+    )
+    evaluate_cmd.add_argument(
+        "--min-f1", type=float, default=0.8,
+        help="Exit 1 if the golden-set F1 falls below this (default 0.8).",
+    )
+    evaluate_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the evaluation as a Markdown report to PATH.",
+    )
+
     args = parser.parse_args(argv)
+    if args.command == "evaluate":
+        return _cmd_evaluate(args.min_f1, args.report_md)
     if args.command == "review":
         if not args.file.is_file():
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
-        return _cmd_review(args.file, args.clauses, args.as_json)
+        return _cmd_review(
+            args.file,
+            args.clauses,
+            args.as_json,
+            args.min_severity,
+            args.fail_on,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "review-dir":
+        if not args.directory.is_dir():
+            print(f"error: no such directory: {args.directory}", file=sys.stderr)
+            return 2
+        return _cmd_review_dir(
+            args.directory,
+            args.min_severity,
+            args.fail_on,
+            args.report_md,
+            args.report_json,
+        )
     return 0
 
 

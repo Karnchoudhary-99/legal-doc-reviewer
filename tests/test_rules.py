@@ -8,82 +8,20 @@ from __future__ import annotations
 
 import pytest
 
+from legal_doc_reviewer.golden import GOLD_CASES
 from legal_doc_reviewer.rules import RULES, get_rule, match_rule
 from legal_doc_reviewer.scoring import review_clause, review_document
 
-# rule id -> (risky text, benign text)
-CASES: dict[str, tuple[str, str]] = {
-    "unlimited-liability": (
-        "The vendor's liability shall be unlimited and without any cap.",
-        "Each party's total liability shall not exceed the fees paid in "
-        "the twelve months before the claim.",
-    ),
-    "low-liability-cap": (
-        "Aggregate liability shall not exceed one month's fees.",
-        "Aggregate liability shall not exceed the fees paid in the twelve "
-        "months before the claim.",
-    ),
-    "uncapped-indemnity": (
-        "The supplier shall indemnify Acme against all losses, damages and "
-        "claims without any limitation.",
-        "The supplier shall indemnify Acme for losses caused by the "
-        "supplier's negligence, up to the liability cap.",
-    ),
-    "one-sided-indemnity": (
-        "Beta shall indemnify and hold harmless Acme at its sole cost.",
-        "Each party shall indemnify the other for third-party claims "
-        "arising from its own breach.",
-    ),
-    "termination-for-convenience": (
-        "Either party may terminate this agreement for convenience.",
-        "Either party may terminate this agreement for material breach "
-        "that is not cured within 30 days.",
-    ),
-    "short-termination-notice": (
-        "Either party may terminate on 7 days' written notice.",
-        "Either party may terminate on 90 days' written notice.",
-    ),
-    "auto-renewal": (
-        "This agreement shall automatically renew for successive one-year "
-        "terms unless either party gives notice.",
-        "This agreement ends on the expiry date unless both parties agree "
-        "in writing to renew it.",
-    ),
-    "immediate-payment-on-termination": (
-        "On termination, all unpaid fees become immediately due.",
-        "On termination, fees for work already delivered remain payable "
-        "on their normal due dates.",
-    ),
-    "steep-late-interest": (
-        "Late payment accrues interest at 1.5% per month.",
-        "Late payment accrues interest at 0.5% per month.",
-    ),
-    "long-payment-terms": (
-        "Acme shall pay invoices within 90 days of receipt.",
-        "Acme shall pay all undisputed invoices within 30 days of receipt.",
-    ),
-    "perpetual-confidentiality": (
-        "Confidentiality obligations shall survive in perpetuity.",
-        "Confidentiality obligations survive for three years after "
-        "disclosure.",
-    ),
-    "broad-ip-assignment": (
-        "All right, title and interest in all work product shall be the "
-        "sole property of Acme.",
-        "Acme owns the deliverables created for this engagement; the "
-        "contractor keeps its pre-existing IP.",
-    ),
-    "unilateral-amendment": (
-        "Acme reserves the right to amend these terms at any time without "
-        "notice.",
-        "No amendment is valid unless agreed in writing by both parties.",
-    ),
-    "non-compete": (
-        "The contractor shall not directly compete with Acme for 12 months.",
-        "Nothing in this agreement restricts either party's general "
-        "business.",
-    ),
-}
+# rule id -> (risky text, benign text), built from the golden set so the
+# test pairs and the evaluation ground truth can never drift apart.
+CASES: dict[str, tuple[str, str]] = {}
+for _case in GOLD_CASES:
+    _rule_id, _kind = _case.id.rsplit("-", 1)
+    _risky, _benign = CASES.get(_rule_id, ("", ""))
+    CASES[_rule_id] = (
+        _case.text if _kind == "risky" else _risky,
+        _case.text if _kind == "benign" else _benign,
+    )
 
 
 def test_every_rule_has_cases():
