@@ -23,6 +23,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Golden-set evaluation (precision/recall per rule)
 - [x] Negation-safe rules (exclusions), risk score + band, clause categories
 - [x] Custom rules from a JSON file, HTML reports
+- [x] Contract-version diff (`diff`): added/removed/changed clauses, findings delta, risk change
 
 ## Quickstart
 
@@ -33,6 +34,7 @@ legal-doc-reviewer review contract.pdf --json
 legal-doc-reviewer review contract.docx --report-md review.md --report-json review.json --report-html review.html
 legal-doc-reviewer review-dir contracts/ --fail-on high
 legal-doc-reviewer review contract.txt --rules examples/custom-rules.json
+legal-doc-reviewer diff contract-v1.txt contract-v2.txt --fail-on medium
 ```
 
 ## Reports and flags
@@ -65,6 +67,30 @@ that cannot be loaded is reported and does not stop the rest of the batch.
 `--report-md` / `--report-json` / `--report-html` write one combined report
 for the whole folder; `--min-severity` and `--fail-on` apply to the combined
 result.
+
+## Diffing two versions
+
+`diff <old> <new>` compares two versions of the same contract, clause by
+clause: clauses are paired by heading (renumbering still matches) and then
+by body similarity for reworded clauses, and each pair is reported as
+added, removed, changed, or unchanged. The diff also reports the findings
+delta — which risks the new version introduced and which it resolved —
+and the risk-score change, so a fix in one clause and a new risk in
+another never cancel each other out in the report. `--fail-on` exits 1
+when the new version introduces a finding at or above the severity, which
+makes it a redline gate for CI. `--json` / `--report-md` / `--report-json`
+write machine-readable output; `--rules` applies custom rules to both
+versions.
+
+```bash
+legal-doc-reviewer diff tests/fixtures/sample_contract.txt examples/sample_contract_v2.txt
+```
+
+The redline in `examples/` lowers the late-payment interest from 1.5% to
+0.5% per month (the steep-interest finding disappears) but adds an
+auto-renewal clause (a new medium finding) — net risk change +0, with one
+risk resolved and one introduced. The generated report is
+`examples/sample-diff.md`.
 
 ## Supported formats
 

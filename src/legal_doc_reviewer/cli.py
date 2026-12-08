@@ -15,6 +15,7 @@ from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
+from .diff import diff_documents, render_diff_json, render_diff_markdown
 from .ingest import UnsupportedFormatError, load_text
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
@@ -41,6 +42,85 @@ def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
         return False
     threshold = SEVERITY_ORDER[fail_on]
     return any(SEVERITY_ORDER[f.severity] <= threshold for f in review.findings)
+
+
+def _cmd_diff(
+    old_path: Path,
+    new_path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+    rules: list | None = None,
+    fail_on: str | None = None,
+) -> int:
+    try:
+        old_text = load_text(old_path)
+        new_text = load_text(new_path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    diff = diff_documents(old_text, new_text, rules=rules)
+
+    if as_json:
+        print(render_diff_json(diff, old_path, new_path))
+    else:
+        print(
+            f"{old_path} -> {new_path}: "
+            f"{diff.old_review.clauses_reviewed} clause(s) -> "
+            f"{diff.new_review.clauses_reviewed} clause(s), "
+            f"risk {diff.old_review.risk_score} "
+            f"({diff.old_review.risk_band}) -> "
+            f"{diff.new_review.risk_score} "
+            f"({diff.new_review.risk_band}), "
+            f"change {diff.risk_change:+d}"
+        )
+        if diff.counts:
+            summary = ", ".join(
+                f"{n} {kind}" for kind, n in sorted(diff.counts.items())
+            )
+            print(f"  clauses: {summary}")
+        for entry in diff.entries:
+            heading = entry.heading or "(preamble)"
+            old_no = str(entry.old_index) if entry.old_index is not None else "-"
+            new_no = str(entry.new_index) if entry.new_index is not None else "-"
+            print(f"  [{entry.kind:^9}] {old_no:>2} -> {new_no:<2} {heading}")
+        if diff.findings_added:
+            print("  new risks:")
+            for finding in diff.findings_added:
+                heading = finding.clause_heading or f"Clause {finding.clause_index}"
+                print(
+                    f"    [+] {finding.severity.upper()} — {finding.title} "
+                    f"(clause {finding.clause_index}: {heading})"
+                )
+        if diff.findings_removed:
+            print("  risks resolved:")
+            for finding in diff.findings_removed:
+                heading = finding.clause_heading or f"Clause {finding.clause_index}"
+                print(
+                    f"    [-] {finding.severity.upper()} — {finding.title} "
+                    f"(clause {finding.clause_index}: {heading})"
+                )
+        if not diff.findings_added and not diff.findings_removed:
+            print("  No findings appeared or disappeared.")
+    if report_md is not None:
+        _write_report(report_md, render_diff_markdown(diff, old_path, new_path))
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_diff_json(diff, old_path, new_path))
+        print(f"  report written: {report_json}")
+    if fail_on is None:
+        return 0
+    threshold = SEVERITY_ORDER[fail_on]
+    return (
+        1
+        if any(
+            SEVERITY_ORDER[f.severity] <= threshold for f in diff.findings_added
+        )
+        else 0
+    )
 
 
 def _emit_reports(
@@ -284,6 +364,34 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the evaluation as a Markdown report to PATH.",
     )
 
+    diff_cmd = sub.add_parser(
+        "diff",
+        help="Diff two versions of a contract (old file, new file).",
+    )
+    diff_cmd.add_argument("old_file", type=Path, help="Old contract version.")
+    diff_cmd.add_argument("new_file", type=Path, help="New contract version.")
+    diff_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the diff as JSON instead of text.",
+    )
+    diff_cmd.add_argument(
+        "--fail-on", choices=_SEVERITY_CHOICES, default=None,
+        help="Exit 1 if the new version introduces a finding at or "
+        "above this severity.",
+    )
+    diff_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the diff as a Markdown report to PATH.",
+    )
+    diff_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the diff as a JSON report to PATH.",
+    )
+    diff_cmd.add_argument(
+        "--rules", type=Path, default=None, metavar="PATH",
+        help="Also apply user-defined rules from a JSON file.",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "evaluate":
         return _cmd_evaluate(args.min_f1, args.report_md)
@@ -322,6 +430,22 @@ def main(argv: list[str] | None = None) -> int:
             args.report_json,
             rules,
             args.report_html,
+        )
+    if args.command == "diff":
+        if not args.old_file.is_file():
+            print(f"error: no such file: {args.old_file}", file=sys.stderr)
+            return 2
+        if not args.new_file.is_file():
+            print(f"error: no such file: {args.new_file}", file=sys.stderr)
+            return 2
+        return _cmd_diff(
+            args.old_file,
+            args.new_file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+            rules,
+            args.fail_on,
         )
     return 0
 
