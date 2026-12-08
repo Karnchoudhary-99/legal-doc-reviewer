@@ -134,6 +134,8 @@ class BatchReview:
                 "files_skipped": self.files_skipped,
                 "total_findings": self.total_findings,
                 "counts": self.total_counts,
+                "risk_score": self.combined.risk_score,
+                "risk_band": self.combined.risk_band,
                 "files": [
                     review_to_dict(result.review, result.path)
                     for result in self.results

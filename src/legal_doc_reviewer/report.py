@@ -2,7 +2,8 @@
 
 Two formats, same content: a Markdown report a human can read (and paste
 into a review note) and a JSON report a pipeline can consume. Both carry
-the source file, the clause count, per-severity counts, and every finding
+the source file, the clause count, per-severity counts, the document
+risk score and band, the clause breakdown by category, and every finding
 with its matched excerpt, plain-language explanation, and suggested
 rewrite. Findings are listed worst-severity first, then in clause order —
 the order :func:`~legal_doc_reviewer.scoring.review_document` produces.
@@ -59,6 +60,9 @@ def review_to_dict(review: DocumentReview, source: str | Path) -> dict:
         "file": str(source),
         "clauses": review.clauses_reviewed,
         "counts": review.counts,
+        "risk_score": review.risk_score,
+        "risk_band": review.risk_band,
+        "categories": review.category_breakdown,
         "findings": [
             {
                 "rule": f.rule_id,
@@ -87,9 +91,29 @@ def render_markdown(review: DocumentReview, source: str | Path) -> str:
     lines.append(f"Source: `{source}`")
     lines.append(
         f"Clauses reviewed: **{review.clauses_reviewed}** — "
-        f"findings: **{len(review.findings)}**"
+        f"findings: **{len(review.findings)}** — "
+        f"risk: **{review.risk_score} ({review.risk_band})**"
     )
     lines.append("")
+    if review.category_breakdown:
+        lines.append("## Clauses by category")
+        lines.append("")
+        lines.append("| Category | Clauses |")
+        lines.append("| -------- | ------: |")
+        for category in (
+            "liability",
+            "indemnity",
+            "termination",
+            "payment",
+            "confidentiality",
+            "ip",
+            "general",
+        ):
+            if category in review.category_breakdown:
+                lines.append(
+                    f"| {category} | {review.category_breakdown[category]} |"
+                )
+        lines.append("")
     if review.counts:
         lines.append("## Summary")
         lines.append("")

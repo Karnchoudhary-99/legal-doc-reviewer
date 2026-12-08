@@ -89,3 +89,18 @@ def test_render_markdown_clean_contract():
     assert "No risky clauses found." in md
     assert "## Summary" not in md
     assert "not legal advice" in md
+
+
+def test_markdown_report_has_risk_and_categories(sample_review):
+    md = render_markdown(sample_review, "contract.txt")
+    assert "risk: **9 (Low)**" in md
+    assert "## Clauses by category" in md
+    assert "| payment |" in md
+
+
+def test_json_report_has_risk_and_categories(sample_review):
+    data = json.loads(render_json(sample_review, "contract.txt"))
+    assert data["risk_score"] == 9
+    assert data["risk_band"] == "Low"
+    assert data["categories"]["payment"] >= 1
+    assert sum(data["categories"].values()) == 5
