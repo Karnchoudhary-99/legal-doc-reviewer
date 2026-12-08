@@ -96,7 +96,9 @@ def evaluate(cases: list[GoldCase] | None = None) -> EvalReport:
     exact = 0
     failures: list[str] = []
     for case in cases:
-        fired = {f.rule_id for f in review_clause(case.id, case.text, 1)}
+        # Empty heading: the case id is a label, not clause text — passing
+        # it as the heading would let a rule match its own name.
+        fired = {f.rule_id for f in review_clause("", case.text, 1)}
         expected = set(case.expected)
         if fired == expected:
             exact += 1
