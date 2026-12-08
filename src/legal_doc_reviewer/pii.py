@@ -31,8 +31,10 @@ building.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from .clauses import split_clauses
 
@@ -194,3 +196,74 @@ def redact_text(text: str) -> tuple[str, list[PIIFinding]]:
     for start, end, kind in spans:
         redacted = redacted[:start] + _PLACEHOLDER[kind] + redacted[end:]
     return redacted, findings
+
+
+def _masked_value(finding: PIIFinding) -> str:
+    """A value with its middle hidden (``l***@example.com``).
+
+    The report must show *which* value was redacted without re-exposing
+    it: the first and last characters plus the kind are enough to
+    recognise it in the source document.
+    """
+    value = finding.value
+    if len(value) <= 4:
+        return "*" * len(value)
+    return f"{value[0]}***{value[-1]}"
+
+
+def pii_to_dict(findings: list[PIIFinding], source: str | Path) -> dict:
+    """Serialize *findings* (as written by ``redact --report-json``)."""
+    by_kind: dict[str, int] = {}
+    for finding in findings:
+        by_kind[finding.kind] = by_kind.get(finding.kind, 0) + 1
+    return {
+        "file": str(source),
+        "findings": len(findings),
+        "by_kind": by_kind,
+        "items": [
+            {
+                "kind": f.kind,
+                "masked_value": _masked_value(f),
+                "placeholder": f.placeholder,
+                "clause": f.clause_index,
+                "clause_heading": f.clause_heading,
+            }
+            for f in findings
+        ],
+    }
+
+
+def render_pii_json(findings: list[PIIFinding], source: str | Path) -> str:
+    """Render *findings* as a JSON string (2-space indent)."""
+    return json.dumps(pii_to_dict(findings, source), indent=2)
+
+
+def render_pii_markdown(findings: list[PIIFinding], source: str | Path) -> str:
+    """Render *findings* as a Markdown redaction report."""
+    lines: list[str] = [
+        f"# Redaction report: {Path(source).name}",
+        "",
+        f"Source: `{source}`",
+        f"Personal data found: **{len(findings)}**",
+        "",
+    ]
+    if not findings:
+        lines.append("No personal data found — nothing was redacted.")
+        lines.append("")
+    else:
+        lines.append("| Kind | Value (masked) | Clause |")
+        lines.append("| ---- | -------------- | ------ |")
+        for finding in findings:
+            heading = finding.clause_heading or f"Clause {finding.clause_index}"
+            lines.append(
+                f"| {finding.kind} | `{_masked_value(finding)}` | "
+                f"{finding.clause_index}: {heading} |"
+            )
+        lines.append("")
+        lines.append(
+            "Values are masked here on purpose: the report itself must "
+            "be safe to share. Compare the masked values against the "
+            "source document to check each redaction."
+        )
+        lines.append("")
+    return "\n".join(lines)
