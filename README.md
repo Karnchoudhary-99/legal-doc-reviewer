@@ -25,6 +25,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Custom rules from a JSON file, HTML reports
 - [x] Contract-version diff (`diff`): added/removed/changed clauses, findings delta, risk change
 - [x] Obligation/deadline extraction (`obligations`): who owes what, by when
+- [x] PII detection + redaction (`redact`): email, phone, SSN, card, IBAN → safe redacted copy + report
 
 ## Quickstart
 
@@ -109,6 +110,24 @@ not a deadline. `--json` / `--report-md` / `--report-json` write
 machine-readable output; the generated example is
 `examples/sample-obligations.md` (the sample contract: Acme pays within
 30 days, Beta provides the services with no deadline stated).
+
+## Redaction (personal data)
+
+`redact <file>` writes a redacted plain-text copy (default
+`<name>.redacted.txt`) with personal data replaced by placeholders —
+`[REDACTED EMAIL]`, `[REDACTED PHONE]`, `[REDACTED SSN]`,
+`[REDACTED CARD]`, `[REDACTED IBAN]` — and prints a per-kind summary.
+`--json` prints the findings as JSON; `--report-md` writes a Markdown
+redaction report whose values are masked (first + last character only),
+so the report itself is safe to share.
+
+Detected: email addresses, 10-digit phone numbers, SSNs (invalid SSA
+groups rejected), credit-card numbers (Luhn-checked, so a random
+16-digit invoice number is not flagged), and IBANs (mod-97 checked).
+A date is never reported as a phone number, and a card number is never
+double-reported as a phone number. The redacted copy is always plain
+text, even for PDF/DOCX input. Always eyeball the redacted copy before
+sharing it — detection is pattern-based, not a legal determination.
 
 ## Supported formats
 
