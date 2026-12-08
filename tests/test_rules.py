@@ -14,9 +14,13 @@ from legal_doc_reviewer.scoring import review_clause, review_document
 
 # rule id -> (risky text, benign text), built from the golden set so the
 # test pairs and the evaluation ground truth can never drift apart.
+# Only the "-risky" / "-benign" pairs build the map; negation near-misses
+# (ids ending in neither) are covered by test_negation_cases_stay_quiet.
 CASES: dict[str, tuple[str, str]] = {}
 for _case in GOLD_CASES:
     _rule_id, _kind = _case.id.rsplit("-", 1)
+    if _kind not in ("risky", "benign"):
+        continue
     _risky, _benign = CASES.get(_rule_id, ("", ""))
     CASES[_rule_id] = (
         _case.text if _kind == "risky" else _risky,
@@ -38,6 +42,16 @@ def test_rule_fires_on_risky_text(rule_id):
 def test_rule_quiet_on_benign_text(rule_id):
     _, benign = CASES[rule_id]
     assert match_rule(get_rule(rule_id), benign) is None
+
+
+@pytest.mark.parametrize(
+    "case",
+    [c for c in GOLD_CASES if c.id.rsplit("-", 1)[1] not in ("risky", "benign")],
+    ids=[c.id for c in GOLD_CASES if c.id.rsplit("-", 1)[1] not in ("risky", "benign")],
+)
+def test_negation_cases_stay_quiet(case):
+    """Negated near-misses must not fire any rule at all."""
+    assert review_clause("", case.text, 1) == []
 
 
 def test_rule_ids_unique_and_severities_valid():
