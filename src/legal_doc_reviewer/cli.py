@@ -17,6 +17,11 @@ from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .diff import diff_documents, render_diff_json, render_diff_markdown
 from .ingest import UnsupportedFormatError, load_text
+from .obligations import (
+    extract_obligations,
+    render_obligations_json,
+    render_obligations_markdown,
+)
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
@@ -42,6 +47,52 @@ def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
         return False
     threshold = SEVERITY_ORDER[fail_on]
     return any(SEVERITY_ORDER[f.severity] <= threshold for f in review.findings)
+
+
+def _cmd_obligations(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    obligations = extract_obligations(text)
+
+    if as_json:
+        print(render_obligations_json(obligations, path))
+    else:
+        print(f"{path}: {len(obligations)} obligation(s)")
+        for item in obligations:
+            if item.date is not None:
+                due = item.date
+            elif item.days is not None:
+                due = f"within {item.days} days"
+            elif item.recurring is not None:
+                due = item.recurring
+            else:
+                due = "no deadline"
+            heading = item.clause_heading or f"Clause {item.clause_index}"
+            print(f"  [{due}] {item.actor} (clause {item.clause_index}: "
+                  f"{heading})")
+            print(f"      {item.action}")
+        if not obligations:
+            print("  No obligations found.")
+    if report_md is not None:
+        _write_report(
+            report_md, render_obligations_markdown(obligations, path)
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_obligations_json(obligations, path))
+        print(f"  report written: {report_json}")
+    return 0
 
 
 def _cmd_diff(
@@ -392,6 +443,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Also apply user-defined rules from a JSON file.",
     )
 
+    obligations_cmd = sub.add_parser(
+        "obligations",
+        help="List who owes what, by when, in a contract.",
+    )
+    obligations_cmd.add_argument("file", type=Path, help="Contract file.")
+    obligations_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the obligations as JSON instead of text.",
+    )
+    obligations_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the obligations as a Markdown report to PATH.",
+    )
+    obligations_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the obligations as a JSON report to PATH.",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "evaluate":
         return _cmd_evaluate(args.min_f1, args.report_md)
@@ -446,6 +515,16 @@ def main(argv: list[str] | None = None) -> int:
             args.report_json,
             rules,
             args.fail_on,
+        )
+    if args.command == "obligations":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_obligations(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
         )
     return 0
 

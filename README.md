@@ -24,6 +24,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Negation-safe rules (exclusions), risk score + band, clause categories
 - [x] Custom rules from a JSON file, HTML reports
 - [x] Contract-version diff (`diff`): added/removed/changed clauses, findings delta, risk change
+- [x] Obligation/deadline extraction (`obligations`): who owes what, by when
 
 ## Quickstart
 
@@ -35,6 +36,7 @@ legal-doc-reviewer review contract.docx --report-md review.md --report-json revi
 legal-doc-reviewer review-dir contracts/ --fail-on high
 legal-doc-reviewer review contract.txt --rules examples/custom-rules.json
 legal-doc-reviewer diff contract-v1.txt contract-v2.txt --fail-on medium
+legal-doc-reviewer obligations contract.txt
 ```
 
 ## Reports and flags
@@ -91,6 +93,22 @@ The redline in `examples/` lowers the late-payment interest from 1.5% to
 auto-renewal clause (a new medium finding) — net risk change +0, with one
 risk resolved and one introduced. The generated report is
 `examples/sample-diff.md`.
+
+## Obligations and deadlines
+
+`obligations <file>` lists who owes what, by when: each clause is scanned
+for an obligating verb (`shall`, `must`, `agrees to`, `will`) together
+with a deadline — `within N days`, `by` / `no later than` / `on or before`
+a calendar date (month-name or ISO dates, normalised to ISO), `at least
+N days before <event>`, or a recurring cadence (monthly / quarterly /
+annually). Results are sorted by deadline: absolute dates first, then
+relative day counts, then recurring, then undated obligations. Permissions
+(`may …`) and prohibitions (`shall not …`, `Neither party shall …`) are
+not obligations, and a notice period (`on 90 days' written notice`) is
+not a deadline. `--json` / `--report-md` / `--report-json` write
+machine-readable output; the generated example is
+`examples/sample-obligations.md` (the sample contract: Acme pays within
+30 days, Beta provides the services with no deadline stated).
 
 ## Supported formats
 
