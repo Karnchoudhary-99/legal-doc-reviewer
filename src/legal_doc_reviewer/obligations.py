@@ -27,8 +27,10 @@ such as 01/02/2027 are not guessed at.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from .clauses import split_clauses
 
@@ -242,3 +244,73 @@ def extract_obligations(text: str) -> list[Obligation]:
             )
     found.sort(key=_sort_key)
     return found
+
+
+def obligations_to_dict(
+    obligations: list[Obligation], source: str | Path
+) -> dict:
+    """Serialize *obligations* (as written by ``--report-json``)."""
+    return {
+        "file": str(source),
+        "obligations": len(obligations),
+        "items": [
+            {
+                "clause": o.clause_index,
+                "clause_heading": o.clause_heading,
+                "actor": o.actor,
+                "action": o.action,
+                "deadline": o.deadline_text,
+                "deadline_kind": o.deadline_kind,
+                "days": o.days,
+                "date": o.date,
+                "recurring": o.recurring,
+            }
+            for o in obligations
+        ],
+    }
+
+
+def render_obligations_json(
+    obligations: list[Obligation], source: str | Path
+) -> str:
+    """Render *obligations* as a JSON string (2-space indent)."""
+    return json.dumps(obligations_to_dict(obligations, source), indent=2)
+
+
+def render_obligations_markdown(
+    obligations: list[Obligation], source: str | Path
+) -> str:
+    """Render *obligations* as a Markdown report (deadline order)."""
+    lines: list[str] = [
+        f"# Obligations: {Path(source).name}",
+        "",
+        f"Source: `{source}`",
+        f"Obligations: **{len(obligations)}**",
+        "",
+    ]
+    if not obligations:
+        lines.append("No obligations found.")
+        lines.append("")
+    lines.append("| Due | Actor | Clause | Obligation |")
+    lines.append("| --- | ----- | ------ | ---------- |")
+    for item in obligations:
+        if item.date is not None:
+            due = item.date
+        elif item.days is not None:
+            due = f"within {item.days} days"
+        elif item.recurring is not None:
+            due = item.recurring
+        else:
+            due = "no deadline"
+        heading = item.clause_heading or f"Clause {item.clause_index}"
+        lines.append(
+            f"| {due} | {item.actor} | {item.clause_index}: {heading} "
+            f"| {item.action} |"
+        )
+    lines.append("")
+    lines.append(
+        "> This is a pattern-based review aid, not legal advice. "
+        "Have a lawyer read the contract before signing."
+    )
+    lines.append("")
+    return "\n".join(lines)
