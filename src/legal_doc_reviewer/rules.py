@@ -155,6 +155,89 @@ RULES: list[Rule] = [
     ),
 ]
 
+# ---- Termination / renewal -------------------------------------------
+RULES.extend(
+    [
+        Rule(
+            id="termination-for-convenience",
+            title="Termination for convenience",
+            category="termination",
+            severity="medium",
+            patterns=(
+                r"terminat\w+.{0,60}for convenience",
+                r"terminat\w+.{0,60}at any time.{0,40}without cause",
+                r"terminat\w+.{0,60}without cause",
+            ),
+            explanation=(
+                "Either side can walk away without a breach — the work, "
+                "investment or pipeline built around the contract can be "
+                "ended at will."
+            ),
+            suggestion=(
+                "Limit termination for convenience to after an initial term, "
+                "require longer notice, or add a wind-down / payment for "
+                "work already done."
+            ),
+        ),
+        Rule(
+            id="short-termination-notice",
+            title="Very short termination notice (14 days or less)",
+            category="termination",
+            severity="medium",
+            patterns=(
+                r"terminat\w+.{0,80}(?:on )?(?:[1-9]|1[0-4])\s+days?['\u2019]?\s+(?:written\s+)?notice",
+            ),
+            explanation=(
+                "Two weeks or less to wind down, hand over, or replace a "
+                "supplier is rarely enough in practice."
+            ),
+            suggestion=(
+                "Ask for at least 30 days' notice (90 for a service you "
+                "depend on), with a handover obligation."
+            ),
+        ),
+        Rule(
+            id="auto-renewal",
+            title="Auto-renewal",
+            category="termination",
+            severity="medium",
+            patterns=(
+                r"automatically renew\w*",
+                r"auto-?renew\w*",
+                r"shall renew for successive .*terms unless",
+                r"renew\w*.{0,40}unless (?:either party )?gives (?:written )?notice",
+            ),
+            explanation=(
+                "The contract rolls over by itself unless someone remembers "
+                "to cancel in time — easy to miss, and the renewal term may "
+                "be long."
+            ),
+            suggestion=(
+                "Add a renewal reminder (for example 60 days before), cap "
+                "the renewal term, or require an explicit opt-in to renew."
+            ),
+        ),
+        Rule(
+            id="immediate-payment-on-termination",
+            title="All fees become immediately due on termination",
+            category="termination",
+            severity="low",
+            patterns=(
+                r"all (?:unpaid )?fees.{0,40}immediately due",
+                r"upon termination.{0,60}all (?:amounts|fees).{0,40}(?:immediately )?due",
+            ),
+            explanation=(
+                "Ending the contract accelerates every unpaid fee at once, "
+                "even for work not yet delivered."
+            ),
+            suggestion=(
+                "Limit acceleration to fees for work already delivered and "
+                "accepted."
+            ),
+        ),
+    ]
+)
+
 # Late-interest rule needs a numeric check, so it lives with the helper.
 RULES.append(
     Rule(
