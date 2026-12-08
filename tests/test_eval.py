@@ -10,9 +10,15 @@ from legal_doc_reviewer.golden import GOLD_CASES, GoldCase
 def test_golden_set_covers_every_rule_once():
     risky = {c.id for c in GOLD_CASES if c.id.endswith("-risky")}
     benign = {c.id for c in GOLD_CASES if c.id.endswith("-benign")}
-    assert len(GOLD_CASES) == 28
+    negated = [
+        c for c in GOLD_CASES
+        if not c.id.endswith(("-risky", "-benign"))
+    ]
+    assert len(GOLD_CASES) == 33
     assert len(risky) == 14 and len(benign) == 14
-    assert {c.id.rsplit("-", 1)[0] for c in GOLD_CASES} == {
+    assert len(negated) == 5 and all(c.expected == () for c in negated)
+    assert {c.id.rsplit("-", 1)[0] for c in GOLD_CASES
+            if c.id.endswith(("-risky", "-benign"))} == {
         "unlimited-liability",
         "low-liability-cap",
         "uncapped-indemnity",
@@ -32,8 +38,8 @@ def test_golden_set_covers_every_rule_once():
 
 def test_evaluate_golden_set_is_perfect():
     report = evaluate()
-    assert report.cases == 28
-    assert report.exact_match_cases == 28
+    assert report.cases == 33
+    assert report.exact_match_cases == 33
     assert report.failures == ()
     assert report.precision == 1.0
     assert report.recall == 1.0
@@ -75,7 +81,7 @@ def test_evaluate_counts_false_negative():
 def test_render_markdown_has_table_and_scores():
     md = render_markdown(evaluate())
     assert md.startswith("# Golden-set evaluation")
-    assert "28/28" in md
+    assert "33/33" in md
     assert "| `auto-renewal` | 1 | 0 | 0 | 1.000 | 1.000 | 1.000 |" in md
     assert "No failures" in md
 
