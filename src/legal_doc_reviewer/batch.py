@@ -62,7 +62,15 @@ class BatchReview:
         """All findings across the batch as one review (for ``--fail-on``)."""
         findings = [f for r in self.results for f in r.review.findings]
         clauses = sum(r.review.clauses_reviewed for r in self.results)
-        return DocumentReview(clauses_reviewed=clauses, findings=findings)
+        breakdown: dict[str, int] = {}
+        for result in self.results:
+            for category, n in result.review.category_breakdown.items():
+                breakdown[category] = breakdown.get(category, 0) + n
+        return DocumentReview(
+            clauses_reviewed=clauses,
+            findings=findings,
+            category_breakdown=breakdown,
+        )
 
     def filtered(self, min_severity: str) -> "BatchReview":
         """A copy keeping only findings at or above *min_severity*."""

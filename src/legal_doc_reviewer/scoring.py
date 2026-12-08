@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .categories import classify_clause
 from .clauses import split_clauses
 from .rules import RULES, SEVERITY_ORDER, match_rule
 
@@ -43,6 +44,8 @@ class DocumentReview:
 
     clauses_reviewed: int
     findings: list[Finding] = field(default_factory=list)
+    category_breakdown: dict[str, int] = field(default_factory=dict)
+    """Clauses per topic category (``classify_clause`` per clause)."""
 
     @property
     def counts(self) -> dict[str, int]:
@@ -107,7 +110,14 @@ def review_document(text: str) -> DocumentReview:
     """Split *text* into clauses and review each one."""
     findings: list[Finding] = []
     clauses = split_clauses(text)
+    breakdown: dict[str, int] = {}
     for index, (heading, body) in enumerate(clauses, 1):
+        category = classify_clause(heading, body)
+        breakdown[category] = breakdown.get(category, 0) + 1
         findings.extend(review_clause(heading, body, index))
     findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.clause_index))
-    return DocumentReview(clauses_reviewed=len(clauses), findings=findings)
+    return DocumentReview(
+        clauses_reviewed=len(clauses),
+        findings=findings,
+        category_breakdown=breakdown,
+    )

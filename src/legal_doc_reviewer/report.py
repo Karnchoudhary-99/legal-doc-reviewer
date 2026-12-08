@@ -46,7 +46,11 @@ def filter_findings(review: DocumentReview, min_severity: str) -> DocumentReview
         raise ValueError(f"unknown severity: {min_severity!r}")
     threshold = SEVERITY_ORDER[min_severity]
     kept = [f for f in review.findings if SEVERITY_ORDER[f.severity] <= threshold]
-    return DocumentReview(clauses_reviewed=review.clauses_reviewed, findings=kept)
+    return DocumentReview(
+        clauses_reviewed=review.clauses_reviewed,
+        findings=kept,
+        category_breakdown=dict(review.category_breakdown),
+    )
 
 
 def review_to_dict(review: DocumentReview, source: str | Path) -> dict:
