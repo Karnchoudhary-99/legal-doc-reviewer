@@ -243,6 +243,28 @@ def render_full_review_html(review: FullReview) -> str:
             f"<p>Why it matters: {_esc(finding.explanation)}</p>"
             f"<p>Suggested rewrite: {_esc(finding.suggestion)}</p></div>"
         )
+    parts.append("<h2>Clauses by category</h2>")
+    if not review.review.category_breakdown:
+        parts.append("<p>No clauses classified.</p>")
+    else:
+        findings_by_category: dict[str, int] = {}
+        for finding in review.review.findings:
+            key = finding.category
+            findings_by_category[key] = findings_by_category.get(key, 0) + 1
+        parts.append(
+            "<table><tr><th>Category</th><th>Clauses</th>"
+            "<th>Findings</th></tr>"
+        )
+        for category in sorted(
+            review.review.category_breakdown,
+            key=lambda c: -review.review.category_breakdown[c],
+        ):
+            parts.append(
+                f"<tr><td>{_esc(category)}</td>"
+                f"<td>{review.review.category_breakdown[category]}</td>"
+                f"<td>{findings_by_category.get(category, 0)}</td></tr>"
+            )
+        parts.append("</table>")
     parts.append("<h2>Obligations</h2>")
     if not review.obligations:
         parts.append("<p>No obligations found.</p>")
@@ -545,6 +567,35 @@ def _pii_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _categories_section(review: FullReview) -> list[str]:
+    """Clauses and findings per category, as a Markdown section.
+
+    The risk report has this breakdown; the full review dropped it.
+    It answers the "where is the risk concentrated?" question — a
+    contract with all its findings in termination reads very
+    differently from one spread across every category.
+    """
+    lines = ["## Clauses by category", ""]
+    breakdown = review.review.category_breakdown
+    if not breakdown:
+        lines.append("No clauses classified.")
+        lines.append("")
+        return lines
+    findings_by_category: dict[str, int] = {}
+    for finding in review.review.findings:
+        key = finding.category
+        findings_by_category[key] = findings_by_category.get(key, 0) + 1
+    lines.append("| Category | Clauses | Findings |")
+    lines.append("| -------- | ------- | -------- |")
+    for category in sorted(breakdown, key=lambda c: -breakdown[c]):
+        lines.append(
+            f"| {category} | {breakdown[category]} | "
+            f"{findings_by_category.get(category, 0)} |"
+        )
+    lines.append("")
+    return lines
+
+
 def render_full_review_markdown(review: FullReview) -> str:
     """Render *review* as one Markdown report, all checks in order.
 
@@ -581,6 +632,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     ]
     lines.extend(_checklist(review))
     lines.extend(_risk_section(review))
+    lines.extend(_categories_section(review))
     lines.extend(_obligations_section(review))
     lines.extend(_defined_terms_section(review))
     lines.extend(_xrefs_section(review))
