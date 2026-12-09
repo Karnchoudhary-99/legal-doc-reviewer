@@ -259,6 +259,114 @@ def _obligations_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _defined_terms_section(review: FullReview) -> list[str]:
+    """The defined-terms check as a Markdown section."""
+    report = review.defined_terms
+    lines = ["## Defined terms", ""]
+    if not report.defined and not report.undefined:
+        lines.append("No defined terms and no undefined capitalised terms.")
+        lines.append("")
+        return lines
+    if report.defined:
+        lines.append("### Defined")
+        lines.append("")
+        for term in report.defined:
+            lines.append(
+                f"- **\"{term.term}\"** — defined in clause "
+                f"{term.clause_index + 1}: {term.clause_heading}; "
+                f"used {term.uses} time(s)"
+            )
+        lines.append("")
+    if report.undefined:
+        lines.append("### Used but never defined")
+        lines.append("")
+        for use in report.undefined:
+            lines.append(
+                f"- **\"{use.term}\"** — used {use.uses} time(s), first in "
+                f"clause {use.first_clause_index + 1}: "
+                f"{use.first_clause_heading}"
+            )
+        lines.append("")
+    if report.unused:
+        lines.append("### Defined but never used")
+        lines.append("")
+        for term in report.unused:
+            lines.append(
+                f"- **\"{term.term}\"** — defined in clause "
+                f"{term.clause_index + 1}: {term.clause_heading}"
+            )
+        lines.append("")
+    return lines
+
+
+def _xrefs_section(review: FullReview) -> list[str]:
+    """The cross-reference check as a Markdown section."""
+    report = review.xrefs
+    lines = ["## Cross-references", ""]
+    if not report.references and not report.external:
+        lines.append("No cross-references found.")
+        lines.append("")
+        return lines
+    resolved = sum(1 for ref in report.references if ref.resolved)
+    lines.append(
+        f"References: **{len(report.references)}** "
+        f"({resolved} resolve, {len(report.dangling)} dangle); "
+        f"external: **{len(report.external)}**; "
+        f"unreferenced attachments: **{len(report.unreferenced)}**"
+    )
+    lines.append("")
+    if report.dangling:
+        lines.append("### Dangling references")
+        lines.append("")
+        for ref in report.dangling:
+            lines.append(
+                f"- **{ref.kind.title()} {ref.target}** — cited in clause "
+                f"{ref.clause_index + 1}: {ref.clause_heading}"
+            )
+            lines.append(f"  - \"{ref.excerpt}\"")
+        lines.append("")
+    if report.external:
+        lines.append("### External references (verify the attachment)")
+        lines.append("")
+        for ref in report.external:
+            lines.append(
+                f"- **{ref.kind.title()} {ref.target}** — cited in clause "
+                f"{ref.clause_index + 1}: {ref.clause_heading}"
+            )
+        lines.append("")
+    if report.unreferenced:
+        lines.append("### Attached but never referenced")
+        lines.append("")
+        for item in report.unreferenced:
+            lines.append(
+                f"- **{item.kind.title()} {item.target}** — {item.heading}"
+            )
+        lines.append("")
+    return lines
+
+
+def _pii_section(review: FullReview) -> list[str]:
+    """The PII findings as a Markdown section (values masked)."""
+    lines = ["## Personal data", ""]
+    if not review.pii:
+        lines.append("No personal data found in the contract text.")
+        lines.append("")
+        return lines
+    lines.append(
+        f"Personal data found: **{len(review.pii)}** — run "
+        "`redact` for a safe copy before sharing this contract."
+    )
+    lines.append("")
+    for finding in review.pii:
+        lines.append(
+            f"- **{finding.kind}** in clause {finding.clause_index}: "
+            f"{finding.clause_heading} "
+            f"(masked as `{finding.placeholder}`)"
+        )
+    lines.append("")
+    return lines
+
+
 def render_full_review_markdown(review: FullReview) -> str:
     """Render *review* as one Markdown report, all checks in order.
 
@@ -292,6 +400,9 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_checklist(review))
     lines.extend(_risk_section(review))
     lines.extend(_obligations_section(review))
+    lines.extend(_defined_terms_section(review))
+    lines.extend(_xrefs_section(review))
+    lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
     return "\n".join(lines)
