@@ -32,6 +32,8 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Defined-terms check (`defined-terms`): which terms are defined, which capitalised terms are used but never defined, which definitions are never used
 - [x] Cross-reference check (`xrefs`): section/clause/article references that resolve or dangle, external exhibit/schedule references, attached-but-unreferenced exhibits
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, personal data
+- [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
+- [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
 
 ## Quickstart
 
@@ -244,6 +246,23 @@ generated examples are `examples/sample-full-review.md` and
 ```bash
 legal-doc-reviewer full-review contract.txt
 legal-doc-reviewer full-review contract.txt --report-html full-review.html --fail-on high
+```
+
+## Config file
+
+A team reviews contracts the same way every time, so the flags you
+always pass can live in a config file instead: `.legal-doc-reviewer.toml`
+in the working directory, or the `[tool.legal-doc-reviewer]` table of
+`pyproject.toml`. It sets defaults for `rules`, `fail_on`,
+`min_severity` and `contract_type`, used by `review`, `review-dir`,
+`summarize` and `full-review`. An explicit `--config PATH` beats
+discovery, and a flag on the command line beats the config file.
+Unknown keys and invalid values fail loudly instead of silently
+changing what a review checks. See `examples/example-config.toml`.
+
+```toml
+fail_on = "high"
+contract_type = "msa"
 ```
 
 ## Redaction (personal data)
