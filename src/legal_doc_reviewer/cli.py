@@ -32,6 +32,11 @@ from .pii import redact_text, render_pii_json, render_pii_markdown
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
+from .summary import (
+    render_summary_json,
+    render_summary_markdown,
+    summarize_document,
+)
 
 _SEVERITY_MARK = {"high": "!!", "medium": " !", "low": "  "}
 _SEVERITY_CHOICES = ("high", "medium", "low")
@@ -222,6 +227,36 @@ def _cmd_obligations(
     if calendar is not None:
         _write_report(calendar, render_calendar(obligations, path))
         print(f"  calendar written: {calendar}")
+    return 0
+
+
+def _cmd_summarize(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+    rules: list | None = None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    summary = summarize_document(text, rules=rules)
+
+    if as_json:
+        print(render_summary_json(summary))
+    else:
+        print(render_summary_markdown(summary), end="")
+    if report_md is not None:
+        _write_report(report_md, render_summary_markdown(summary))
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_summary_json(summary))
+        print(f"  report written: {report_json}")
     return 0
 
 
@@ -618,6 +653,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the redaction report as Markdown to PATH.",
     )
 
+    summarize_cmd = sub.add_parser(
+        "summarize",
+        help="Print a one-page executive summary of a contract "
+        "(parties, dates, economics, risk, obligations).",
+    )
+    summarize_cmd.add_argument("file", type=Path, help="Contract file.")
+    summarize_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the summary as JSON instead of text.",
+    )
+    summarize_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the summary as a Markdown report to PATH.",
+    )
+    summarize_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the summary as a JSON report to PATH.",
+    )
+    summarize_cmd.add_argument(
+        "--rules", type=Path, default=None, metavar="PATH",
+        help="Also apply user-defined rules from a JSON file.",
+    )
+
     fix_cmd = sub.add_parser(
         "fix",
         help="Rewrite risky clauses with their suggested safer wording "
@@ -727,6 +785,17 @@ def main(argv: list[str] | None = None) -> int:
             args.output,
             args.as_json,
             args.report_md,
+        )
+    if args.command == "summarize":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_summarize(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+            rules,
         )
     if args.command == "fix":
         if not args.file.is_file():
