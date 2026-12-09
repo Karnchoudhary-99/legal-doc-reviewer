@@ -48,6 +48,7 @@ legal-doc-reviewer fix contract.txt --report-md fix-report.md
 legal-doc-reviewer summarize contract.txt --report-md summary.md
 legal-doc-reviewer defined-terms contract.txt --report-md defined-terms.md
 legal-doc-reviewer xrefs contract.txt --report-md xrefs.md
+legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
 ## Reports and flags
@@ -220,6 +221,29 @@ is attached but never referenced).
 ```bash
 legal-doc-reviewer xrefs contract.txt
 legal-doc-reviewer xrefs contract.txt --json
+```
+
+## Full review
+
+`full-review <file>` runs every check in one pass — risk rules,
+executive summary, obligations, defined terms, cross-references and
+personal data — and prints a single report with a sign-off verdict:
+"Ready to sign" only when there are no high-severity findings, no
+dangling references, no undefined terms and no personal data left in
+the text; a high finding means "Do not sign yet", anything else open
+means "Review before signing". The before-signing checklist lists
+every open issue, worst first, and each section says explicitly when
+it found nothing, so silence never looks like a check that did not
+run. `--json` / `--report-md` / `--report-json` / `--report-html`
+write the report; `--rules` applies custom rules to the risk rollup;
+`--fail-on` exits 1 when a finding at or above the level exists. The
+generated examples are `examples/sample-full-review.md` and
+`examples/sample-full-review.html` (the sample contract: verdict
+"Review before signing", 3 open issues).
+
+```bash
+legal-doc-reviewer full-review contract.txt
+legal-doc-reviewer full-review contract.txt --report-html full-review.html --fail-on high
 ```
 
 ## Redaction (personal data)

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Full review: sample_contract.txt</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2em auto;
+       padding: 0 1em; color: #1a1a1a; }
+table { border-collapse: collapse; margin: 0.5em 0 1.5em; }
+th, td { border: 1px solid #ccc; padding: 0.35em 0.8em; text-align: left; }
+th { background: #f0f0f0; }
+.finding { border-left: 4px solid #888; padding: 0.2em 0 0.2em 0.8em;
+           margin: 1em 0; }
+.finding.high { border-color: #c0392b; }
+.finding.medium { border-color: #d98c00; }
+.finding.low { border-color: #2e7d32; }
+.badge { font-weight: bold; text-transform: uppercase; font-size: 0.85em; }
+.disclaimer { color: #555; font-size: 0.9em; }
+</style></head><body>
+<h1>Full review: sample_contract.txt</h1>
+<p>Source: <code>sample_contract.txt</code></p>
+<p><strong>Verdict: Review before signing</strong> — 3 open issue(s)</p>
+<p>Risk score: <strong>9 (Low)</strong> across 5 clauses</p>
+<h2>At a glance</h2><table><tr><th>Field</th><th>Value</th></tr><tr><td>Parties</td><td>Acme Corp, Beta Ltd</td></tr><tr><td>Effective date</td><td>Not stated</td></tr><tr><td>Term</td><td>Not stated</td></tr><tr><td>Payment terms</td><td>Acme shall pay all undisputed invoices within 30 days of receipt.</td></tr><tr><td>Liability cap</td><td>Each party&#x27;s total liability shall not exceed the fees paid in the twelve months before the claim.</td></tr><tr><td>Governing law</td><td>Not stated</td></tr></table>
+<h2>Before signing</h2>
+<ul>
+<li>[medium] Steep late-payment interest (1%+/month) (clause 3: 2. Payment)</li>
+<li>[medium] Termination for convenience (clause 5: 4. Termination)</li>
+<li>[undefined] &quot;Statement of Work&quot; is used 1 time(s) but never defined</li>
+</ul>
+<h2>Risk findings</h2>
+<div class="finding medium"><p><span class="badge">medium</span> <strong>Steep late-payment interest (1%+/month)</strong> (clause 3: 2. Payment)</p><p>Excerpt: <q>interest at 1.5% per month</q></p><p>Why it matters: Late-payment interest of 1% per month is 12% a year or more — expensive for a short delay, and it compounds the cost of any genuine invoice dispute.</p><p>Suggested rewrite: Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts.</p></div>
+<div class="finding medium"><p><span class="badge">medium</span> <strong>Termination for convenience</strong> (clause 5: 4. Termination)</p><p>Excerpt: <q>Termination Either party may terminate this agreement for convenience</q></p><p>Why it matters: Either side can walk away without a breach — the work, investment or pipeline built around the contract can be ended at will.</p><p>Suggested rewrite: Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done.</p></div>
+<div class="finding low"><p><span class="badge">low</span> <strong>All fees become immediately due on termination</strong> (clause 5: 4. Termination)</p><p>Excerpt: <q>all unpaid fees become immediately due</q></p><p>Why it matters: Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.</p><p>Suggested rewrite: Limit acceleration to fees for work already delivered and accepted.</p></div>
+<h2>Obligations</h2>
+<table><tr><th>Due</th><th>Actor</th><th>Clause</th><th>Obligation</th></tr>
+<tr><td>within 30 days</td><td>Acme</td><td>3: 2. Payment</td><td>Acme shall pay all undisputed invoices within 30 days of receipt.</td></tr>
+<tr><td>no deadline</td><td>Beta</td><td>2: 1. Services</td><td>Beta shall provide the consulting services described in each Statement of Work.</td></tr>
+</table>
+<h2>Defined terms</h2>
+<h3>Used but never defined</h3><ul>
+<li><strong>Statement of Work</strong> — used 1 time(s), first in clause 2: 1. Services</li>
+</ul>
+<h2>Cross-references</h2>
+<p>No cross-references found.</p>
+<h2>Personal data</h2>
+<p>No personal data found in the contract text.</p>
+<p class="disclaimer">This is a pattern-based review aid, not legal advice. Have a lawyer read the contract before signing.</p>
+</body></html>
