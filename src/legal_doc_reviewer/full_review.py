@@ -203,6 +203,62 @@ def _checklist(review: FullReview) -> list[str]:
     return lines
 
 
+def _risk_section(review: FullReview) -> list[str]:
+    """The risk findings as a Markdown section, worst first."""
+    lines = ["## Risk findings", ""]
+    counts = review.review.counts
+    lines.append(
+        "- **Findings:** "
+        + ", ".join(
+            f"{counts.get(sev, 0)} {sev}" for sev in ("high", "medium", "low")
+        )
+    )
+    lines.append("")
+    if not review.review.findings:
+        lines.append("No risky clauses found.")
+        lines.append("")
+        return lines
+    for finding in review.review.findings:
+        lines.append(
+            f"- **[{finding.severity}] {finding.title}** "
+            f"(clause {finding.clause_index}: {finding.clause_heading})"
+        )
+        lines.append(f"  - Excerpt: \"{finding.excerpt}\"")
+        lines.append(f"  - Why it matters: {finding.explanation}")
+        lines.append(f"  - Suggested rewrite: {finding.suggestion}")
+    lines.append("")
+    return lines
+
+
+def _obligations_section(review: FullReview) -> list[str]:
+    """The obligations as a Markdown section, deadline order."""
+    lines = ["## Obligations", ""]
+    if not review.obligations:
+        lines.append("No obligations found.")
+        lines.append("")
+        return lines
+    lines.append(f"Obligations: **{len(review.obligations)}**")
+    lines.append("")
+    lines.append("| Due | Actor | Clause | Obligation |")
+    lines.append("| --- | ----- | ------ | ---------- |")
+    for item in review.obligations:
+        if item.date is not None:
+            due = item.date
+        elif item.days is not None:
+            due = f"within {item.days} days"
+        elif item.recurring is not None:
+            due = item.recurring
+        else:
+            due = "no deadline"
+        heading = item.clause_heading or f"Clause {item.clause_index}"
+        lines.append(
+            f"| {due} | {item.actor} | {item.clause_index}: {heading} "
+            f"| {item.action} |"
+        )
+    lines.append("")
+    return lines
+
+
 def render_full_review_markdown(review: FullReview) -> str:
     """Render *review* as one Markdown report, all checks in order.
 
@@ -234,6 +290,8 @@ def render_full_review_markdown(review: FullReview) -> str:
         "",
     ]
     lines.extend(_checklist(review))
+    lines.extend(_risk_section(review))
+    lines.extend(_obligations_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
     return "\n".join(lines)
