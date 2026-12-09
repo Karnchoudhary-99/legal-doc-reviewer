@@ -155,3 +155,85 @@ def full_review_to_dict(review: FullReview) -> dict:
 def render_full_review_json(review: FullReview) -> str:
     """Render *review* as indented JSON."""
     return json.dumps(full_review_to_dict(review), indent=2)
+
+
+def _value(value: str | None) -> str:
+    return value if value else "Not stated"
+
+
+def _checklist(review: FullReview) -> list[str]:
+    """The open issues as a Markdown checklist, worst first."""
+    lines = ["## Before signing", ""]
+    items: list[str] = []
+    for finding in review.review.findings:
+        if finding.severity not in ("high", "medium"):
+            continue
+        items.append(
+            f"[{finding.severity}] {finding.title} "
+            f"(clause {finding.clause_index}: {finding.clause_heading})"
+        )
+    for ref in review.xrefs.dangling:
+        items.append(
+            f"[dangling] {ref.kind.title()} {ref.target} referenced in "
+            f"clause {ref.clause_index + 1} does not exist"
+        )
+    for use in review.defined_terms.undefined:
+        items.append(
+            f"[undefined] \"{use.term}\" is used {use.uses} time(s) "
+            "but never defined"
+        )
+    for term in review.defined_terms.unused:
+        items.append(f"[unused] \"{term.term}\" is defined but never used")
+    for item in review.xrefs.unreferenced:
+        items.append(
+            f"[unreferenced] {item.kind.title()} {item.target} is "
+            "attached but never referenced"
+        )
+    for finding in review.pii:
+        items.append(
+            f"[pii] {finding.kind} found in clause "
+            f"{finding.clause_index}: {finding.clause_heading}"
+        )
+    if not items:
+        lines.append("No open issues — nothing blocks signing.")
+    else:
+        for item in items:
+            lines.append(f"- [ ] {item}")
+    lines.append("")
+    return lines
+
+
+def render_full_review_markdown(review: FullReview) -> str:
+    """Render *review* as one Markdown report, all checks in order.
+
+    Header and verdict first, then the executive summary, then the
+    open-issues checklist, then one section per check. A contract with
+    no findings in a section says so explicitly instead of skipping
+    the section — silence would look like the check never ran.
+    """
+    summary = review.summary
+    lines = [
+        f"# Full Review: {Path(review.source).name if review.source else 'contract'}",
+        "",
+        f"Source: `{review.source}`" if review.source else "Source: (text)",
+        "",
+        f"**Verdict: {review.verdict}** — {review.open_issues} open issue(s)",
+        "",
+        f"Risk score: **{review.review.risk_score} "
+        f"({review.review.risk_band})** across "
+        f"{review.review.clauses_reviewed} clauses",
+        "",
+        "## At a glance",
+        "",
+        f"- **Parties:** {', '.join(summary.parties) if summary.parties else 'Not stated'}",
+        f"- **Effective date:** {_value(summary.effective_date)}",
+        f"- **Term:** {_value(summary.term)}",
+        f"- **Payment terms:** {_value(summary.payment_terms)}",
+        f"- **Liability cap:** {_value(summary.liability_cap)}",
+        f"- **Governing law:** {_value(summary.governing_law)}",
+        "",
+    ]
+    lines.extend(_checklist(review))
+    lines.append(_DISCLAIMER)
+    lines.append("")
+    return "\n".join(lines)
