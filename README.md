@@ -29,6 +29,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Deadline calendar export (`obligations --calendar`): dated obligations → all-day events, the rest → to-dos (.ics)
 - [x] Automatic fixes (`fix`): suggested rewrites applied as a redline draft, with a fix report
 - [x] Executive summary (`summarize`): one-page plain-language summary — parties, dates, economics, risk, obligations
+- [x] Defined-terms check (`defined-terms`): which terms are defined, which capitalised terms are used but never defined, which definitions are never used
 
 ## Quickstart
 
@@ -43,6 +44,7 @@ legal-doc-reviewer diff contract-v1.txt contract-v2.txt --fail-on medium
 legal-doc-reviewer obligations contract.txt
 legal-doc-reviewer fix contract.txt --report-md fix-report.md
 legal-doc-reviewer summarize contract.txt --report-md summary.md
+legal-doc-reviewer defined-terms contract.txt --report-md defined-terms.md
 ```
 
 ## Reports and flags
@@ -174,6 +176,24 @@ legal-doc-reviewer summarize contract.txt
 legal-doc-reviewer summarize contract.txt --json
 ```
 
+## Defined terms
+
+`defined-terms <file>` checks the contract's vocabulary: which terms
+are defined (`"Services" means …`, `hereinafter referred to as
+"Acme"`, `Acme Corp ("Acme")`), which capitalised terms are used but
+never defined, and which definitions are never used again. Uses are
+counted in clause bodies only — headings are capitalised by
+convention, the preamble names the parties, and a sentence-initial
+capital is ordinary English — so none of those raise false alarms.
+`--json` / `--report-md` / `--report-json` write the report; the
+generated example is `examples/sample-defined-terms.md` (the sample
+contract: nothing defined, "Statement of Work" used but never defined).
+
+```bash
+legal-doc-reviewer defined-terms contract.txt
+legal-doc-reviewer defined-terms contract.txt --json
+```
+
 ## Redaction (personal data)
 
 `redact <file>` writes a redacted plain-text copy (default
@@ -302,3 +322,9 @@ Pace-rule window work, beyond the roadmap:
   effective date, term, payment terms, liability cap, governing law)
   plus risk rollup and obligation counts; unstated fields are shown
   as "Not stated", never guessed.
+- **Defined-terms check** — finds definitions (`"Services" means …`,
+  `hereinafter referred to as "Acme"`, `Acme Corp ("Acme")`), then
+  flags capitalised terms used but never defined ("Statement of Work"
+  in the sample contract) and definitions never used again. Headings,
+  the preamble and sentence-initial capitals are not counted as uses,
+  so party names and ordinary English do not raise false alarms.
