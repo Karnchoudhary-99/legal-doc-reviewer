@@ -31,6 +31,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Executive summary (`summarize`): one-page plain-language summary — parties, dates, economics, risk, obligations
 - [x] Defined-terms check (`defined-terms`): which terms are defined, which capitalised terms are used but never defined, which definitions are never used
 - [x] Cross-reference check (`xrefs`): section/clause/article references that resolve or dangle, external exhibit/schedule references, attached-but-unreferenced exhibits
+- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, personal data
 
 ## Quickstart
 
@@ -362,3 +363,14 @@ Pace-rule window work, beyond the roadmap:
   and sentence. Exhibit/schedule references are listed as external
   (verify the attachment) rather than dangling, and an exhibit with a
   heading but no reference is flagged as unreferenced.
+- **Full review** — one report that runs every check over the same
+  text (risk, summary, obligations, defined terms, cross-references,
+  personal data) and ends with a verdict: "Ready to sign" only when
+  there are no high-severity findings, no dangling references, no
+  undefined terms and no personal data left in the text; a high
+  finding means "Do not sign yet", anything else open means "Review
+  before signing". The before-signing checklist lists every open
+  issue, worst first; each section says explicitly when it found
+  nothing, so silence never looks like a check that did not run. The
+  generated example is `examples/sample-full-review.md` (the sample
+  contract: verdict "Review before signing", 3 open issues).

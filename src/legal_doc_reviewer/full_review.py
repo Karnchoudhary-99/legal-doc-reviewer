@@ -1,0 +1,408 @@
+"""The unified full review: every check in one report.
+
+The tool grew one check at a time — risk rules, obligations, defined
+terms, cross-references, PII, the executive summary — each with its own
+subcommand and its own report. A reviewer signing off a contract wants
+all of that in one place, in one pass, with one verdict: is this
+contract ready to sign, or what still needs fixing?
+
+:func:`run_full_review` runs every check over the same text and returns
+a :class:`FullReview` holding each section's result. The renderers in
+this module turn it into a single Markdown or JSON report; the HTML
+renderer lives in :mod:`legal_doc_reviewer.report` style in
+``full_review_html`` (see ``cli.full-review --report-html``).
+
+The verdict is deliberately conservative: a contract is "Ready to
+sign" only when there are no high-severity findings, no dangling
+cross-references, no undefined capitalised terms, and no PII left in
+the text. Anything else is "Review before signing" — or "Do not sign
+yet" when a high-severity finding is present. The verdict is a review
+aid, not legal advice; every report carries that disclaimer.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .definitions import (
+    DefinedTermsReport,
+    check_defined_terms,
+    render_definitions_json,
+)
+from .obligations import Obligation, extract_obligations, obligations_to_dict
+from .pii import PIIFinding, detect_pii, pii_to_dict
+from .report import review_to_dict
+from .scoring import DocumentReview, review_document
+from .summary import ContractSummary, render_summary_json, summarize_document
+from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
+
+__all__ = [
+    "FullReview",
+    "full_review_to_dict",
+    "render_full_review_json",
+    "render_full_review_markdown",
+    "run_full_review",
+]
+
+_DISCLAIMER = (
+    "This is a pattern-based review aid, not legal advice. "
+    "Have a lawyer read the contract before signing."
+)
+
+#: Verdicts, worst first. ``run_full_review`` picks the worst that
+#: applies; a clean contract gets the last one.
+_VERDICT_BLOCKED = "Do not sign yet"
+_VERDICT_REVIEW = "Review before signing"
+_VERDICT_READY = "Ready to sign"
+
+
+@dataclass(frozen=True)
+class FullReview:
+    """Every check of one contract, run over the same text."""
+
+    source: str
+    review: DocumentReview
+    summary: ContractSummary
+    obligations: tuple[Obligation, ...] = ()
+    defined_terms: DefinedTermsReport = field(default_factory=DefinedTermsReport)
+    xrefs: CrossRefsReport = field(default_factory=CrossRefsReport)
+    pii: tuple[PIIFinding, ...] = ()
+
+    @property
+    def open_issues(self) -> int:
+        """Things a human still has to deal with before signing.
+
+        High- and medium-severity findings, dangling references,
+        capitalised terms used but never defined, definitions never
+        used, attachments never referenced, and PII left in the text.
+        Low-severity findings are noted in the report but do not count
+        as open issues — they are polish, not blockers.
+        """
+        counts = self.review.counts
+        return (
+            counts.get("high", 0)
+            + counts.get("medium", 0)
+            + len(self.xrefs.dangling)
+            + len(self.defined_terms.undefined)
+            + len(self.defined_terms.unused)
+            + len(self.xrefs.unreferenced)
+            + len(self.pii)
+        )
+
+    @property
+    def verdict(self) -> str:
+        """One-line sign-off verdict (see module docstring)."""
+        if self.review.counts.get("high", 0):
+            return _VERDICT_BLOCKED
+        if self.open_issues:
+            return _VERDICT_REVIEW
+        return _VERDICT_READY
+
+
+def run_full_review(
+    text: str, source: str | Path = "", rules: list | None = None
+) -> FullReview:
+    """Run every check over *text* and return the combined result.
+
+    Each section is computed by the module that owns it, over the same
+    text, so the full review can never disagree with the individual
+    subcommands run on the same file.
+    """
+    review = review_document(text, rules=rules)
+    summary = summarize_document(text, rules=rules)
+    obligations = tuple(extract_obligations(text))
+    defined_terms = check_defined_terms(text)
+    xrefs = check_cross_references(text)
+    pii = tuple(detect_pii(text))
+    return FullReview(
+        source=str(source),
+        review=review,
+        summary=summary,
+        obligations=obligations,
+        defined_terms=defined_terms,
+        xrefs=xrefs,
+        pii=pii,
+    )
+
+
+def full_review_to_dict(review: FullReview) -> dict:
+    """Serialize *review* (as written by ``--report-json`` / ``--json``).
+
+    Each section reuses the dict the owning module already produces,
+    so the full-review JSON can never disagree with the individual
+    subcommand reports on the same file.
+    """
+    return {
+        "source": review.source,
+        "verdict": review.verdict,
+        "open_issues": review.open_issues,
+        "disclaimer": _DISCLAIMER,
+        "risk": review_to_dict(review.review, review.source),
+        "summary": json.loads(render_summary_json(review.summary)),
+        "obligations": obligations_to_dict(
+            list(review.obligations), review.source
+        ),
+        "defined_terms": json.loads(
+            render_definitions_json(review.defined_terms)
+        ),
+        "cross_references": json.loads(render_xrefs_json(review.xrefs)),
+        "pii": pii_to_dict(list(review.pii), review.source),
+    }
+
+
+def render_full_review_json(review: FullReview) -> str:
+    """Render *review* as indented JSON."""
+    return json.dumps(full_review_to_dict(review), indent=2)
+
+
+def _value(value: str | None) -> str:
+    return value if value else "Not stated"
+
+
+def _checklist(review: FullReview) -> list[str]:
+    """The open issues as a Markdown checklist, worst first."""
+    lines = ["## Before signing", ""]
+    items: list[str] = []
+    for finding in review.review.findings:
+        if finding.severity not in ("high", "medium"):
+            continue
+        items.append(
+            f"[{finding.severity}] {finding.title} "
+            f"(clause {finding.clause_index}: {finding.clause_heading})"
+        )
+    for ref in review.xrefs.dangling:
+        items.append(
+            f"[dangling] {ref.kind.title()} {ref.target} referenced in "
+            f"clause {ref.clause_index + 1} does not exist"
+        )
+    for use in review.defined_terms.undefined:
+        items.append(
+            f"[undefined] \"{use.term}\" is used {use.uses} time(s) "
+            "but never defined"
+        )
+    for term in review.defined_terms.unused:
+        items.append(f"[unused] \"{term.term}\" is defined but never used")
+    for item in review.xrefs.unreferenced:
+        items.append(
+            f"[unreferenced] {item.kind.title()} {item.target} is "
+            "attached but never referenced"
+        )
+    for finding in review.pii:
+        items.append(
+            f"[pii] {finding.kind} found in clause "
+            f"{finding.clause_index}: {finding.clause_heading}"
+        )
+    if not items:
+        lines.append("No open issues — nothing blocks signing.")
+    else:
+        for item in items:
+            lines.append(f"- [ ] {item}")
+    lines.append("")
+    return lines
+
+
+def _risk_section(review: FullReview) -> list[str]:
+    """The risk findings as a Markdown section, worst first."""
+    lines = ["## Risk findings", ""]
+    counts = review.review.counts
+    lines.append(
+        "- **Findings:** "
+        + ", ".join(
+            f"{counts.get(sev, 0)} {sev}" for sev in ("high", "medium", "low")
+        )
+    )
+    lines.append("")
+    if not review.review.findings:
+        lines.append("No risky clauses found.")
+        lines.append("")
+        return lines
+    for finding in review.review.findings:
+        lines.append(
+            f"- **[{finding.severity}] {finding.title}** "
+            f"(clause {finding.clause_index}: {finding.clause_heading})"
+        )
+        lines.append(f"  - Excerpt: \"{finding.excerpt}\"")
+        lines.append(f"  - Why it matters: {finding.explanation}")
+        lines.append(f"  - Suggested rewrite: {finding.suggestion}")
+    lines.append("")
+    return lines
+
+
+def _obligations_section(review: FullReview) -> list[str]:
+    """The obligations as a Markdown section, deadline order."""
+    lines = ["## Obligations", ""]
+    if not review.obligations:
+        lines.append("No obligations found.")
+        lines.append("")
+        return lines
+    lines.append(f"Obligations: **{len(review.obligations)}**")
+    lines.append("")
+    lines.append("| Due | Actor | Clause | Obligation |")
+    lines.append("| --- | ----- | ------ | ---------- |")
+    for item in review.obligations:
+        if item.date is not None:
+            due = item.date
+        elif item.days is not None:
+            due = f"within {item.days} days"
+        elif item.recurring is not None:
+            due = item.recurring
+        else:
+            due = "no deadline"
+        heading = item.clause_heading or f"Clause {item.clause_index}"
+        lines.append(
+            f"| {due} | {item.actor} | {item.clause_index}: {heading} "
+            f"| {item.action} |"
+        )
+    lines.append("")
+    return lines
+
+
+def _defined_terms_section(review: FullReview) -> list[str]:
+    """The defined-terms check as a Markdown section."""
+    report = review.defined_terms
+    lines = ["## Defined terms", ""]
+    if not report.defined and not report.undefined:
+        lines.append("No defined terms and no undefined capitalised terms.")
+        lines.append("")
+        return lines
+    if report.defined:
+        lines.append("### Defined")
+        lines.append("")
+        for term in report.defined:
+            lines.append(
+                f"- **\"{term.term}\"** — defined in clause "
+                f"{term.clause_index + 1}: {term.clause_heading}; "
+                f"used {term.uses} time(s)"
+            )
+        lines.append("")
+    if report.undefined:
+        lines.append("### Used but never defined")
+        lines.append("")
+        for use in report.undefined:
+            lines.append(
+                f"- **\"{use.term}\"** — used {use.uses} time(s), first in "
+                f"clause {use.first_clause_index + 1}: "
+                f"{use.first_clause_heading}"
+            )
+        lines.append("")
+    if report.unused:
+        lines.append("### Defined but never used")
+        lines.append("")
+        for term in report.unused:
+            lines.append(
+                f"- **\"{term.term}\"** — defined in clause "
+                f"{term.clause_index + 1}: {term.clause_heading}"
+            )
+        lines.append("")
+    return lines
+
+
+def _xrefs_section(review: FullReview) -> list[str]:
+    """The cross-reference check as a Markdown section."""
+    report = review.xrefs
+    lines = ["## Cross-references", ""]
+    if not report.references and not report.external:
+        lines.append("No cross-references found.")
+        lines.append("")
+        return lines
+    resolved = sum(1 for ref in report.references if ref.resolved)
+    lines.append(
+        f"References: **{len(report.references)}** "
+        f"({resolved} resolve, {len(report.dangling)} dangle); "
+        f"external: **{len(report.external)}**; "
+        f"unreferenced attachments: **{len(report.unreferenced)}**"
+    )
+    lines.append("")
+    if report.dangling:
+        lines.append("### Dangling references")
+        lines.append("")
+        for ref in report.dangling:
+            lines.append(
+                f"- **{ref.kind.title()} {ref.target}** — cited in clause "
+                f"{ref.clause_index + 1}: {ref.clause_heading}"
+            )
+            lines.append(f"  - \"{ref.excerpt}\"")
+        lines.append("")
+    if report.external:
+        lines.append("### External references (verify the attachment)")
+        lines.append("")
+        for ref in report.external:
+            lines.append(
+                f"- **{ref.kind.title()} {ref.target}** — cited in clause "
+                f"{ref.clause_index + 1}: {ref.clause_heading}"
+            )
+        lines.append("")
+    if report.unreferenced:
+        lines.append("### Attached but never referenced")
+        lines.append("")
+        for item in report.unreferenced:
+            lines.append(
+                f"- **{item.kind.title()} {item.target}** — {item.heading}"
+            )
+        lines.append("")
+    return lines
+
+
+def _pii_section(review: FullReview) -> list[str]:
+    """The PII findings as a Markdown section (values masked)."""
+    lines = ["## Personal data", ""]
+    if not review.pii:
+        lines.append("No personal data found in the contract text.")
+        lines.append("")
+        return lines
+    lines.append(
+        f"Personal data found: **{len(review.pii)}** — run "
+        "`redact` for a safe copy before sharing this contract."
+    )
+    lines.append("")
+    for finding in review.pii:
+        lines.append(
+            f"- **{finding.kind}** in clause {finding.clause_index}: "
+            f"{finding.clause_heading} "
+            f"(masked as `{finding.placeholder}`)"
+        )
+    lines.append("")
+    return lines
+
+
+def render_full_review_markdown(review: FullReview) -> str:
+    """Render *review* as one Markdown report, all checks in order.
+
+    Header and verdict first, then the executive summary, then the
+    open-issues checklist, then one section per check. A contract with
+    no findings in a section says so explicitly instead of skipping
+    the section — silence would look like the check never ran.
+    """
+    summary = review.summary
+    lines = [
+        f"# Full Review: {Path(review.source).name if review.source else 'contract'}",
+        "",
+        f"Source: `{review.source}`" if review.source else "Source: (text)",
+        "",
+        f"**Verdict: {review.verdict}** — {review.open_issues} open issue(s)",
+        "",
+        f"Risk score: **{review.review.risk_score} "
+        f"({review.review.risk_band})** across "
+        f"{review.review.clauses_reviewed} clauses",
+        "",
+        "## At a glance",
+        "",
+        f"- **Parties:** {', '.join(summary.parties) if summary.parties else 'Not stated'}",
+        f"- **Effective date:** {_value(summary.effective_date)}",
+        f"- **Term:** {_value(summary.term)}",
+        f"- **Payment terms:** {_value(summary.payment_terms)}",
+        f"- **Liability cap:** {_value(summary.liability_cap)}",
+        f"- **Governing law:** {_value(summary.governing_law)}",
+        "",
+    ]
+    lines.extend(_checklist(review))
+    lines.extend(_risk_section(review))
+    lines.extend(_obligations_section(review))
+    lines.extend(_defined_terms_section(review))
+    lines.extend(_xrefs_section(review))
+    lines.extend(_pii_section(review))
+    lines.append(_DISCLAIMER)
+    lines.append("")
+    return "\n".join(lines)
