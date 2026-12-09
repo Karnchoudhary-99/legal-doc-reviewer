@@ -601,7 +601,8 @@ def main(argv: list[str] | None = None) -> int:
         "redact",
         help="Write a redacted copy of a contract with personal data "
         "replaced (email, phone, SSN, card, IBAN).",
-    )    redact_cmd.add_argument("file", type=Path, help="Contract file.")
+    )
+    redact_cmd.add_argument("file", type=Path, help="Contract file.")
     redact_cmd.add_argument(
         "--output", type=Path, default=None, metavar="PATH",
         help="Where to write the redacted copy (default: "
