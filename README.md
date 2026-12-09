@@ -28,6 +28,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] PII detection + redaction (`redact`): email, phone, SSN, card, IBAN → safe redacted copy + report
 - [x] Deadline calendar export (`obligations --calendar`): dated obligations → all-day events, the rest → to-dos (.ics)
 - [x] Automatic fixes (`fix`): suggested rewrites applied as a redline draft, with a fix report
+- [x] Executive summary (`summarize`): one-page plain-language summary — parties, dates, economics, risk, obligations
 
 ## Quickstart
 
@@ -41,6 +42,7 @@ legal-doc-reviewer review contract.txt --rules examples/custom-rules.json
 legal-doc-reviewer diff contract-v1.txt contract-v2.txt --fail-on medium
 legal-doc-reviewer obligations contract.txt
 legal-doc-reviewer fix contract.txt --report-md fix-report.md
+legal-doc-reviewer summarize contract.txt --report-md summary.md
 ```
 
 ## Reports and flags
@@ -149,6 +151,28 @@ without an anchor. UIDs are stable hashes, so re-exporting the same
 contract updates the items instead of duplicating them. The generated
 example is `examples/sample-deadlines.ics` (from
 `examples/sample-dated-contract.txt`: one event, two to-dos).
+
+## Executive summary
+
+`summarize <file>` prints a one-page plain-language picture of the
+contract: the parties, effective date, term, payment terms, liability
+cap and governing law, then the risk score and band with the top
+findings, and how many obligations the contract creates (and how many
+of them have a deadline). `--json` / `--report-md` / `--report-json`
+write it out; `--rules` applies custom rules to the risk rollup.
+
+Everything is extracted, never invented: a field the contract does
+not state is shown as "Not stated", so a summary of a sparse contract
+is honest about its gaps. Dates are parsed from month names and ISO
+form; ambiguous numeric dates such as 01/02/2027 are not guessed at.
+The generated example is `examples/sample-summary.md` (the sample
+contract: Acme Corp and Beta Ltd, pay within 30 days, cap is the fees
+paid in the prior twelve months, risk 9 Low, 2 obligations).
+
+```bash
+legal-doc-reviewer summarize contract.txt
+legal-doc-reviewer summarize contract.txt --json
+```
 
 ## Redaction (personal data)
 
@@ -274,3 +298,7 @@ Pace-rule window work, beyond the roadmap:
   front, run alongside the built-ins.
 - **HTML reports** — standalone, dependency-free HTML with the same
   content as the Markdown/JSON reports; contract text is escaped.
+- **Executive summary** — one-page plain-language summary (parties,
+  effective date, term, payment terms, liability cap, governing law)
+  plus risk rollup and obligation counts; unstated fields are shown
+  as "Not stated", never guessed.
