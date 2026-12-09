@@ -10,10 +10,10 @@ from test_full_review import CLEAN, FIXTURES, RISKY
 
 _MARKUP = (
     "1. Services\n"
-    "Beta shall provide the services. See <b>Exhibit A</b> for details.\n"
+    "Beta shall notify <script>alert(1)</script> within 5 days of delivery.\n"
     "\n"
     "2. Payment\n"
-    "Acme shall pay within 30 days. Contact <script>alert(1)</script>.\n"
+    "Acme shall pay <b>all</b> invoices within 30 days of receipt.\n"
 )
 
 
@@ -53,7 +53,7 @@ def test_html_escapes_contract_markup():
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
     assert "<b>Exhibit A</b>" not in html
-    assert "&lt;b&gt;Exhibit A&lt;/b&gt;" in html
+    assert "&lt;b&gt;all&lt;/b&gt;" in html
 
 
 def test_html_pii_masked_and_risky_verdict():
