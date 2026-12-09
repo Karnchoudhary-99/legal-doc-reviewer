@@ -30,6 +30,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Automatic fixes (`fix`): suggested rewrites applied as a redline draft, with a fix report
 - [x] Executive summary (`summarize`): one-page plain-language summary — parties, dates, economics, risk, obligations
 - [x] Defined-terms check (`defined-terms`): which terms are defined, which capitalised terms are used but never defined, which definitions are never used
+- [x] Cross-reference check (`xrefs`): section/clause/article references that resolve or dangle, external exhibit/schedule references, attached-but-unreferenced exhibits
 
 ## Quickstart
 
@@ -45,6 +46,7 @@ legal-doc-reviewer obligations contract.txt
 legal-doc-reviewer fix contract.txt --report-md fix-report.md
 legal-doc-reviewer summarize contract.txt --report-md summary.md
 legal-doc-reviewer defined-terms contract.txt --report-md defined-terms.md
+legal-doc-reviewer xrefs contract.txt --report-md xrefs.md
 ```
 
 ## Reports and flags
@@ -194,6 +196,31 @@ legal-doc-reviewer defined-terms contract.txt
 legal-doc-reviewer defined-terms contract.txt --json
 ```
 
+## Cross-references
+
+`xrefs <file>` checks the contract's internal pointers: section,
+clause and paragraph references resolve against the numbered clause
+headings (so "Section 3" resolves when a heading numbered 3 exists,
+and "Clause 4.1" dangles when no 4.1 exists), article references
+understand Roman numerals ("Article IV" and "Article 4" are the same
+target), and plural lists ("Sections 1, 2 and 9") expand to individual
+references. A reference to a section that does not exist is flagged
+as dangling, with the citing clause and the sentence it appears in —
+usually a leftover from a template or a renumbering that missed a
+spot. Exhibits, schedules, annexes and appendices live outside the
+contract body, so references to them are listed for a human to verify
+the attachment, never flagged as dangling; an exhibit that has a
+heading in the document but is never referenced is flagged as
+unreferenced. `--json` / `--report-md` / `--report-json` write the
+report; the generated example is `examples/sample-xrefs.md` (the
+fixture contract: "Section 9" and "Clause 4.1" dangle, "Exhibit B"
+is attached but never referenced).
+
+```bash
+legal-doc-reviewer xrefs contract.txt
+legal-doc-reviewer xrefs contract.txt --json
+```
+
 ## Redaction (personal data)
 
 `redact <file>` writes a redacted plain-text copy (default
@@ -328,3 +355,10 @@ Pace-rule window work, beyond the roadmap:
   in the sample contract) and definitions never used again. Headings,
   the preamble and sentence-initial capitals are not counted as uses,
   so party names and ordinary English do not raise false alarms.
+- **Cross-reference check** — section/clause/paragraph references
+  resolve against the numbered headings, article references
+  understand Roman numerals, and plural lists expand to individual
+  references; dangling references are flagged with the citing clause
+  and sentence. Exhibit/schedule references are listed as external
+  (verify the attachment) rather than dangling, and an exhibit with a
+  heading but no reference is flagged as unreferenced.
