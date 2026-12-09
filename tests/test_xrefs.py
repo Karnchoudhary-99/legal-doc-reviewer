@@ -201,7 +201,7 @@ def test_reference_in_preamble_is_found():
 
 
 def test_fixture_contract_counts():
-    text = (FIXTURES / "xrefs_contract.txt").read_text(encoding="utf-8")
+    text = (FIXTURES / "xrefs" / "xrefs_contract.txt").read_text(encoding="utf-8")
     report = check_cross_references(text)
     assert len(report.references) == 10
     assert len(report.dangling) == 3
@@ -229,7 +229,7 @@ def test_sample_contract_has_no_references():
 
 
 def test_json_round_trip():
-    text = (FIXTURES / "xrefs_contract.txt").read_text(encoding="utf-8")
+    text = (FIXTURES / "xrefs" / "xrefs_contract.txt").read_text(encoding="utf-8")
     data = json.loads(render_xrefs_json(check_cross_references(text)))
     assert set(data) == {"references", "dangling", "external", "unreferenced"}
     assert len(data["dangling"]) == 3
@@ -239,7 +239,7 @@ def test_json_round_trip():
 
 
 def test_markdown_report():
-    text = (FIXTURES / "xrefs_contract.txt").read_text(encoding="utf-8")
+    text = (FIXTURES / "xrefs" / "xrefs_contract.txt").read_text(encoding="utf-8")
     md = render_xrefs_markdown(check_cross_references(text), "xrefs_contract.txt")
     assert "# Cross-References" in md
     assert "Dangling references (3)" in md

@@ -42,6 +42,11 @@ from .summary import (
     render_summary_markdown,
     summarize_document,
 )
+from .xrefs import (
+    check_cross_references,
+    render_xrefs_json,
+    render_xrefs_markdown,
+)
 
 _SEVERITY_MARK = {"high": "!!", "medium": " !", "low": "  "}
 _SEVERITY_CHOICES = ("high", "medium", "low")
@@ -292,6 +297,37 @@ def _cmd_defined_terms(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_definitions_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_xrefs(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_cross_references(text)
+
+    if as_json:
+        print(render_xrefs_json(report))
+    else:
+        print(render_xrefs_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_xrefs_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_xrefs_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -732,6 +768,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the defined-terms report as JSON to PATH.",
     )
 
+    xrefs_cmd = sub.add_parser(
+        "xrefs",
+        help="Check a contract's cross-references: which section, clause "
+        "or article references resolve, which dangle, and which attached "
+        "exhibits or schedules are never referenced.",
+    )
+    xrefs_cmd.add_argument("file", type=Path, help="Contract file.")
+    xrefs_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the cross-references report as JSON instead of text.",
+    )
+    xrefs_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the cross-references report as Markdown to PATH.",
+    )
+    xrefs_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the cross-references report as JSON to PATH.",
+    )
+
     fix_cmd = sub.add_parser(
         "fix",
         help="Rewrite risky clauses with their suggested safer wording "
@@ -858,6 +914,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_defined_terms(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "xrefs":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_xrefs(
             args.file,
             args.as_json,
             args.report_md,
