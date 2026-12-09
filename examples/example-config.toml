@@ -1,0 +1,12 @@
+# Example config for legal-doc-reviewer.
+#
+# Copy to `.legal-doc-reviewer.toml` in the folder you review from, or
+# move the keys under `[tool.legal-doc-reviewer]` in `pyproject.toml`.
+# Every key is optional; a flag on the command line always wins.
+#
+# fail_on = "high"        # exit 1 when a finding at this level exists
+# min_severity = "medium" # hide low-severity findings in `review`
+# rules = "examples/custom-rules.json"  # extra rules, alongside built-ins
+# contract_type = "msa"   # state the type instead of detecting it
+#                         # (nda, msa, services, employment, lease, saas)
+fail_on = "high"
