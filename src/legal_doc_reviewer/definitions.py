@@ -20,7 +20,9 @@ occurrences inside a term's own definition sentence.
 A phrase counts as a use only when it appears capitalised mid-sentence
 (or quoted); a sentence-initial capital is ordinary English, not a
 defined term. Common words (months, weekdays, "Party", "Section", ...)
-are never terms. Nothing is invented: a term is reported exactly as
+are never terms, and neither are jurisdiction names — "Delaware" in a
+governing-law clause is a place, not a term the contract should have
+defined. Nothing is invented: a term is reported exactly as
 written, with the clause it was defined in and the clauses that use it.
 """
 
@@ -155,6 +157,39 @@ _STOPWORDS = {
 #: "Agreement" is not treated as a defined term unless explicitly
 #: defined with a "means" clause. (The stopword list above covers it.)
 
+#: Jurisdiction names are proper nouns, never defined terms: a
+#: governing-law clause ("the laws of Delaware", "New York law shall
+#: govern") names a place, it does not use a term the contract should
+#: have defined. Without this list every contract with a governing-law
+#: clause reports its jurisdictions as "undefined terms". Compared
+#: against the cleaned term, lowercased, with a leading "state of "
+#: stripped — so "State of New York" matches as "new york". (A
+#: contract that genuinely defines a jurisdiction — '"Delaware"
+#: means …' — is absurd enough to ignore.)
+_JURISDICTIONS = frozenset(
+    {
+        # US states + DC.
+        "alabama", "alaska", "arizona", "arkansas", "california",
+        "colorado", "connecticut", "delaware", "florida", "georgia",
+        "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas",
+        "kentucky", "louisiana", "maine", "maryland", "massachusetts",
+        "michigan", "minnesota", "mississippi", "missouri", "montana",
+        "nebraska", "nevada", "new hampshire", "new jersey",
+        "new mexico", "new york", "north carolina", "north dakota",
+        "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island",
+        "south carolina", "south dakota", "tennessee", "texas", "utah",
+        "vermont", "virginia", "washington", "west virginia",
+        "wisconsin", "wyoming", "district of columbia",
+        # Countries and regions contracts are commonly governed by.
+        "united states", "united states of america", "america",
+        "united kingdom", "england", "england and wales", "wales", "scotland",
+        "northern ireland", "canada", "australia", "new zealand",
+        "india", "singapore", "hong kong", "ireland", "germany",
+        "france", "netherlands", "switzerland", "japan",
+        "european union",
+    }
+)
+
 
 def _clean_term(raw: str) -> str | None:
     """Normalise a candidate term: strip quotes, drop leading stopwords.
@@ -271,6 +306,12 @@ def _find_uses(
             for match in _CAP_PHRASE.finditer(sentence):
                 term = _clean_term(match.group(0))
                 if term is None:
+                    continue
+                # A jurisdiction name is a proper noun, not a defined
+                # term — "the laws of Delaware" must not report
+                # "Delaware" as undefined.
+                name = term.lower().removeprefix("state of ")
+                if name in _JURISDICTIONS:
                     continue
                 # A single capitalised word at the start of a sentence
                 # is ordinary English, not a defined-term use. The

@@ -193,6 +193,8 @@ never defined, and which definitions are never used again. Uses are
 counted in clause bodies only — headings are capitalised by
 convention, the preamble names the parties, and a sentence-initial
 capital is ordinary English — so none of those raise false alarms.
+Jurisdiction names are proper nouns, not defined terms, so "Delaware"
+in a governing-law clause is never flagged as undefined.
 `--json` / `--report-md` / `--report-json` write the report; the
 generated example is `examples/sample-defined-terms.md` (the sample
 contract: nothing defined, "Statement of Work" used but never defined).
@@ -424,7 +426,10 @@ Pace-rule window work, beyond the roadmap:
   flags capitalised terms used but never defined ("Statement of Work"
   in the sample contract) and definitions never used again. Headings,
   the preamble and sentence-initial capitals are not counted as uses,
-  so party names and ordinary English do not raise false alarms.
+  so party names and ordinary English do not raise false alarms — and
+  neither do jurisdiction names ("Delaware", "California", "New
+  York"), which are proper nouns, not terms the contract should have
+  defined.
 - **Cross-reference check** — section/clause/paragraph references
   resolve against the numbered headings, article references
   understand Roman numerals, and plural lists expand to individual

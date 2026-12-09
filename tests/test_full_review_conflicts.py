@@ -46,10 +46,9 @@ def test_conflicts_run_inside_full_review():
 def test_conflict_blocks_ready_verdict():
     full = run_full_review(CONFLICTING)
     assert full.verdict == "Review before signing"
-    # 2 conflicts + "Delaware"/"California" flagged as undefined terms
-    # by the (pre-existing) defined-terms check — place names are
-    # capitalised single words, and that check does not exempt them.
-    assert full.open_issues == 4
+    # Exactly the 2 conflicts — "Delaware" and "California" are
+    # jurisdiction names, not undefined terms, so they add nothing.
+    assert full.open_issues == 2
     assert len(full.conflicts.conflicts) == 2
 
 
