@@ -414,7 +414,9 @@ Pace-rule window work, beyond the roadmap:
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
   issue, worst first; each section says explicitly when it found
-  nothing, so silence never looks like a check that did not run. The
+  nothing, so silence never looks like a check that did not run. A
+  clauses-by-category table shows where the risk is concentrated
+  (the sample contract: both medium findings sit in termination). The
   generated example is `examples/sample-full-review.md` (the sample
   contract: verdict "Review before signing", 3 open issues).
 - **Contract-type detection** — the summary and the full review name

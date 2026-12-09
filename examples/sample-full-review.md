@@ -39,6 +39,15 @@ Risk score: **9 (Low)** across 5 clauses
   - Why it matters: Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.
   - Suggested rewrite: Limit acceleration to fees for work already delivered and accepted.
 
+## Clauses by category
+
+| Category | Clauses | Findings |
+| -------- | ------- | -------- |
+| general | 2 | 0 |
+| payment | 1 | 1 |
+| liability | 1 | 0 |
+| termination | 1 | 2 |
+
 ## Obligations
 
 Obligations: **2**
