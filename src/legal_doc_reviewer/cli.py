@@ -15,6 +15,11 @@ from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
+from .definitions import (
+    check_defined_terms,
+    render_definitions_json,
+    render_definitions_markdown,
+)
 from .diff import diff_documents, render_diff_json, render_diff_markdown
 from .fixes import (
     apply_fixes,
@@ -256,6 +261,37 @@ def _cmd_summarize(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_summary_json(summary))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_defined_terms(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_defined_terms(text)
+
+    if as_json:
+        print(render_definitions_json(report))
+    else:
+        print(render_definitions_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_definitions_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_definitions_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -676,6 +712,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also apply user-defined rules from a JSON file.",
     )
 
+    defined_terms_cmd = sub.add_parser(
+        "defined-terms",
+        help="Check a contract's defined terms: which terms are defined, "
+        "which capitalised terms are used but never defined, and which "
+        "definitions are never used.",
+    )
+    defined_terms_cmd.add_argument("file", type=Path, help="Contract file.")
+    defined_terms_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the defined-terms report as JSON instead of text.",
+    )
+    defined_terms_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the defined-terms report as Markdown to PATH.",
+    )
+    defined_terms_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the defined-terms report as JSON to PATH.",
+    )
+
     fix_cmd = sub.add_parser(
         "fix",
         help="Rewrite risky clauses with their suggested safer wording "
@@ -796,6 +852,16 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             rules,
+        )
+    if args.command == "defined-terms":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_defined_terms(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
         )
     if args.command == "fix":
         if not args.file.is_file():
