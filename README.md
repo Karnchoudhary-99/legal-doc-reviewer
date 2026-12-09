@@ -27,6 +27,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Obligation/deadline extraction (`obligations`): who owes what, by when
 - [x] PII detection + redaction (`redact`): email, phone, SSN, card, IBAN → safe redacted copy + report
 - [x] Deadline calendar export (`obligations --calendar`): dated obligations → all-day events, the rest → to-dos (.ics)
+- [x] Automatic fixes (`fix`): suggested rewrites applied as a redline draft, with a fix report
 
 ## Quickstart
 
@@ -39,6 +40,7 @@ legal-doc-reviewer review-dir contracts/ --fail-on high
 legal-doc-reviewer review contract.txt --rules examples/custom-rules.json
 legal-doc-reviewer diff contract-v1.txt contract-v2.txt --fail-on medium
 legal-doc-reviewer obligations contract.txt
+legal-doc-reviewer fix contract.txt --report-md fix-report.md
 ```
 
 ## Reports and flags
@@ -95,6 +97,32 @@ The redline in `examples/` lowers the late-payment interest from 1.5% to
 auto-renewal clause (a new medium finding) — net risk change +0, with one
 risk resolved and one introduced. The generated report is
 `examples/sample-diff.md`.
+
+## Applying fixes (redline draft)
+
+`fix <file>` rewrites the risky clauses with their suggested safer
+wording and writes a revised draft — the original file is never
+modified (default output `<name>.fixed.txt` next to the source).
+The rewrite is surgical: only the risky phrase in each clause
+changes, so untouched clauses come out byte-for-byte identical.
+The command then re-reviews the draft and reports the before/after
+risk, so a fix that did not clear a finding — or introduced a new
+one — shows up instead of being hidden.
+
+```bash
+legal-doc-reviewer fix contract.txt --report-md fix-report.md
+legal-doc-reviewer fix contract.txt --fail-on high  # CI gate: exit 1 if a high finding survives
+```
+
+12 of the 14 built-in rules carry an automatic fix. Two do not,
+because a safe rewrite needs a judgment call: broad IP assignment
+(which IP is pre-existing vs a deliverable) and non-compete (which
+competitors, what period). Those are listed in the report under
+"Still needs a human". Custom rules from `--rules` can carry fixes
+too (`fix_pattern` + `fix_replacement` in the JSON). The sample
+contract fixes cleanly, 3 findings → 0, risk 9 → 0 — see
+`examples/sample-fixed-contract.txt` and
+`examples/sample-fix-report.md`.
 
 ## Obligations and deadlines
 

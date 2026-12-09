@@ -17,6 +17,15 @@ rule does not fire even if a pattern matched: the clause is explicitly
 saying the risky thing does *not* apply, and flagging it would be a
 false positive. The golden set has a benign near-miss for every
 exclusion, so a missing or over-broad exclusion fails loudly.
+
+Automatic fix: a rule may also carry ``fix_pattern`` + ``fix_replacement``
+— a regex for the risky wording and the safer wording to substitute for
+it. When both are set, the ``fix`` command can rewrite the clause
+automatically (a draft, to be reviewed — never a silent edit). Rules
+whose safe rewrite needs a judgment call (which IP is pre-existing,
+which competitors a non-compete names) carry no fix and are reported
+as manual-only. Every fix is verified by the test suite: applying it
+to the rule's golden risky case must stop the rule firing.
 """
 
 from __future__ import annotations
@@ -44,18 +53,38 @@ class Rule:
     explanation: str = ""
     suggestion: str = ""
     exclusions: tuple[str, ...] = ()  # negated wording: never fires
+    fix_pattern: str = ""  # risky wording to rewrite ("" = manual-only)
+    fix_replacement: str = ""  # safer wording substituted for the match
+
+    @property
+    def auto_fixable(self) -> bool:
+        """True when this rule carries an automatic fix."""
+        return bool(self.fix_pattern and self.fix_replacement)
 
     def __post_init__(self) -> None:
         if self.severity not in SEVERITY_ORDER:
             raise ValueError(f"unknown severity: {self.severity!r}")
         if not self.patterns and self.check is None:
             raise ValueError(f"rule {self.id!r} has neither patterns nor a check")
+        if bool(self.fix_pattern) != bool(self.fix_replacement):
+            raise ValueError(
+                f"rule {self.id!r} needs both fix_pattern and "
+                "fix_replacement, or neither"
+            )
         for pattern in (*self.patterns, *self.exclusions):
             try:
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(
                     f"rule {self.id!r} has an invalid regex {pattern!r}: {exc}"
+                ) from exc
+        if self.fix_pattern:
+            try:
+                re.compile(self.fix_pattern)
+            except re.error as exc:
+                raise ValueError(
+                    f"rule {self.id!r} has an invalid fix regex "
+                    f"{self.fix_pattern!r}: {exc}"
                 ) from exc
 
 
@@ -128,6 +157,17 @@ RULES: list[Rule] = [
             "Cap total liability at the fees paid in the 12 months before "
             "the claim (or another agreed multiple of fees)."
         ),
+        # "no limit on X liability" is left manual: no single replacement
+        # reads well for that phrasing.
+        fix_pattern=(
+            r"liability (?:is|shall be|will be) unlimited"
+            r"|unlimited liability"
+            r"|liability.{0,60}without (?:any )?(?:limit|limitation|cap)"
+        ),
+        fix_replacement=(
+            "liability is capped at the fees paid in the 12 months "
+            "before the claim"
+        ),
     ),
     Rule(
         id="low-liability-cap",
@@ -145,6 +185,14 @@ RULES: list[Rule] = [
         suggestion=(
             "Raise the cap to at least the fees paid in the 12 months before "
             "the claim."
+        ),
+        fix_pattern=(
+            r"liability.{0,80}not exceed (?:one|1|a single) month(?:'s)? fees"
+            r"|aggregate liability.{0,60}not exceed (?:\$|USD\s*)?1,?000\b"
+        ),
+        fix_replacement=(
+            "liability shall not exceed the fees paid in the twelve "
+            "months before the claim"
         ),
     ),
     # ---- Indemnity -----------------------------------------------------
@@ -169,6 +217,15 @@ RULES: list[Rule] = [
             "Cap the indemnity at the same level as the liability cap, and "
             "carve out claims caused by the other party."
         ),
+        fix_pattern=(
+            r"indemnif\w+.{0,120}without (?:any )?(?:limit|limitation|cap)"
+            r"|indemnif\w+.{0,120}all (?:losses|damages|claims|liabilities|costs)"
+            r"|indemnif\w+.{0,120}unlimited"
+        ),
+        fix_replacement=(
+            "indemnify the other party for losses caused by its own "
+            "negligence, up to the liability cap"
+        ),
     ),
     Rule(
         id="one-sided-indemnity",
@@ -187,6 +244,16 @@ RULES: list[Rule] = [
         suggestion=(
             "Make the indemnity mutual, and give the indemnifier the right "
             "to control (or at least approve) the defence and any settlement."
+        ),
+        fix_pattern=(
+            r"indemnif\w+.{0,100}at (?:its|their) sole (?:cost|expense)"
+            r"|indemnif\w+.{0,100}in (?:its|their) sole discretion"
+            r"|shall indemnify, defend and hold harmless.{0,80}"
+            r"at (?:its|their) own expense"
+        ),
+        fix_replacement=(
+            "indemnify the other party at each party's own cost for "
+            "claims arising from its own breach"
         ),
     ),
 ]
@@ -219,6 +286,11 @@ RULES.extend(
                 "require longer notice, or add a wind-down / payment for "
                 "work already done."
             ),
+            fix_pattern=r"terminat\w+.{0,60}for convenience",
+            fix_replacement=(
+                "terminate this agreement for material breach that is "
+                "not cured within 30 days"
+            ),
         ),
         Rule(
             id="short-termination-notice",
@@ -236,6 +308,11 @@ RULES.extend(
                 "Ask for at least 30 days' notice (90 for a service you "
                 "depend on), with a handover obligation."
             ),
+            fix_pattern=(
+                r"(?:on )?(?:[1-9]|1[0-4])\s+days?['\u2019]?\s+"
+                r"(?:written\s+)?notice"
+            ),
+            fix_replacement="on 90 days' written notice",
         ),
         Rule(
             id="auto-renewal",
@@ -262,6 +339,15 @@ RULES.extend(
                 "Add a renewal reminder (for example 60 days before), cap "
                 "the renewal term, or require an explicit opt-in to renew."
             ),
+            fix_pattern=(
+                r"automatically renew\w*"
+                r"(?: for successive [^.]*?terms)?"
+                r"(?: unless either party gives (?:written )?notice)?"
+            ),
+            fix_replacement=(
+                "end on the expiry date unless both parties agree in "
+                "writing to renew it"
+            ),
         ),
         Rule(
             id="immediate-payment-on-termination",
@@ -279,6 +365,15 @@ RULES.extend(
             suggestion=(
                 "Limit acceleration to fees for work already delivered and "
                 "accepted."
+            ),
+            fix_pattern=(
+                r"all (?:unpaid )?fees.{0,40}immediately due"
+                r"|upon termination.{0,60}all (?:amounts|fees).{0,40}"
+                r"(?:immediately )?due"
+            ),
+            fix_replacement=(
+                "fees for work already delivered and accepted remain "
+                "payable on their normal due dates"
             ),
         ),
     ]
@@ -301,6 +396,8 @@ RULES.append(
             "Negotiate the rate down (for example 0.5% per month) and make "
             "clear it only applies to undisputed amounts."
         ),
+        fix_pattern=r"interest (?:at|of) (\d+(?:\.\d+)?)\s*% per month",
+        fix_replacement="interest at 0.5% per month",
     )
 )
 
@@ -325,6 +422,12 @@ RULES.extend(
                 "Ask for net 30 terms, or milestone payments as work is "
                 "delivered."
             ),
+            fix_pattern=(
+                r"within (?:9[0-9]|1[0-9]{2}) days of (?:receipt|invoice)"
+                r"|net (?:90|120)\b"
+                r"|payable (?:within )?(?:9[0-9]|1[0-9]{2}) days"
+            ),
+            fix_replacement="within 30 days",
         ),
         Rule(
             id="perpetual-confidentiality",
@@ -342,6 +445,16 @@ RULES.extend(
             suggestion=(
                 "Time-box confidentiality (for example 3–5 years after "
                 "disclosure), keeping trade secrets perpetual instead."
+            ),
+            fix_pattern=(
+                r"confidentiality.{0,80}"
+                r"(?:in perpetuity|indefinitely|for an indefinite period)"
+                r"|obligations? of confidentiality.{0,60}survive.{0,40}"
+                r"in perpetuity"
+            ),
+            fix_replacement=(
+                "Confidentiality obligations survive for three years "
+                "after disclosure"
             ),
         ),
         Rule(
@@ -364,6 +477,8 @@ RULES.extend(
                 "engagement, and keep a licence back for your pre-existing "
                 "IP and general know-how."
             ),
+            # No automatic fix: a safe rewrite needs to know which IP is
+            # pre-existing and which is a deliverable — a judgment call.
         ),
         Rule(
             id="unilateral-amendment",
@@ -381,6 +496,17 @@ RULES.extend(
             suggestion=(
                 "Require written notice and the other party's consent for "
                 "any amendment."
+            ),
+            fix_pattern=(
+                r"may (?:amend|modify|change).{0,80}"
+                r"(?:at any time|in (?:its|their) sole discretion).{0,40}"
+                r"without (?:prior )?notice"
+                r"|reserves? the right to (?:amend|modify|change).{0,60}"
+                r"(?:at any time|without notice)"
+            ),
+            fix_replacement=(
+                "may amend these terms only with the written agreement "
+                "of both parties"
             ),
         ),
         Rule(
@@ -400,6 +526,8 @@ RULES.extend(
                 "Narrow it to named competitors and a short period, and "
                 "check it is enforceable in the governing-law jurisdiction."
             ),
+            # No automatic fix: naming the competitors and the period is
+            # a negotiation decision, not a wording swap.
         ),
     ]
 )

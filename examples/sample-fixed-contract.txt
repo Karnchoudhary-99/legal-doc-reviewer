@@ -1,0 +1,19 @@
+MASTER SERVICES AGREEMENT
+
+This Master Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services described in each Statement of Work.
+
+2. Payment
+Acme shall pay all undisputed invoices within 30 days of receipt. Late payment
+accrues interest at 0.5% per month.
+
+3. Limitation of Liability
+Neither party shall be liable for any indirect, incidental or consequential
+damages. Each party's total liability shall not exceed the fees paid in the
+twelve months before the claim.
+
+4. Termination
+Either party may terminate this agreement for material breach that is not cured within 30 days on 90 days' written
+notice. On termination, fees for work already delivered and accepted remain payable on their normal due dates.

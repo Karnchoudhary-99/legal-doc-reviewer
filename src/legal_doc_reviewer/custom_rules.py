@@ -14,14 +14,19 @@ be net 30". The file format is::
           "patterns": ["arbitrat\\w+.{0,60}california"],
           "exclusions": ["arbitration is optional"],
           "explanation": "Why this matters.",
-          "suggestion": "What to ask for instead."
+          "suggestion": "What to ask for instead.",
+          "fix_pattern": "arbitrat\\w+.{0,60}california",
+          "fix_replacement": "arbitration in Delaware"
         }
       ]
     }
 
 Only ``patterns`` are supported for custom rules (no ``check``
-callables — a JSON file cannot carry code). Every entry is validated
-up front: unknown severity, a bad regex, a duplicate id, or an id that
+callables — a JSON file cannot carry code). ``fix_pattern`` and
+``fix_replacement`` are optional and must appear together: they give
+the rule an automatic fix for the ``fix`` command, following the same
+rules as the built-in fixes (see :mod:`legal_doc_reviewer.rules`).
+Every entry is validated up front: unknown severity, a bad regex, a duplicate id, or an id that
 collides with a built-in rule is a hard error, reported with the rule
 id, so a broken config fails loudly instead of silently reviewing
 with half a rule set.
@@ -96,6 +101,21 @@ def _load_one(entry: object, seen: set[str]) -> Rule:
             raise CustomRuleError(
                 f"custom rule {rule_id!r}: {field!r} must be a string"
             )
+    fix_pattern = entry.get("fix_pattern", "")
+    fix_replacement = entry.get("fix_replacement", "")
+    for field, value in (
+        ("fix_pattern", fix_pattern),
+        ("fix_replacement", fix_replacement),
+    ):
+        if not isinstance(value, str):
+            raise CustomRuleError(
+                f"custom rule {rule_id!r}: {field!r} must be a string"
+            )
+    if bool(fix_pattern) != bool(fix_replacement):
+        raise CustomRuleError(
+            f"custom rule {rule_id!r}: fix_pattern and fix_replacement "
+            "must appear together"
+        )
     try:
         return Rule(
             id=rule_id,
@@ -106,6 +126,8 @@ def _load_one(entry: object, seen: set[str]) -> Rule:
             exclusions=_require_str_list(entry, "exclusions", rule_id),
             explanation=entry.get("explanation", "") or "",
             suggestion=entry.get("suggestion", "") or "",
+            fix_pattern=fix_pattern,
+            fix_replacement=fix_replacement,
         )
     except ValueError as exc:
         raise CustomRuleError(f"custom rule {rule_id!r}: {exc}") from exc
