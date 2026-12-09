@@ -1,0 +1,64 @@
+# Full Review: sample_contract.txt
+
+Source: `sample_contract.txt`
+
+**Verdict: Review before signing** — 3 open issue(s)
+
+Risk score: **9 (Low)** across 5 clauses
+
+## At a glance
+
+- **Parties:** Acme Corp, Beta Ltd
+- **Effective date:** Not stated
+- **Term:** Not stated
+- **Payment terms:** Acme shall pay all undisputed invoices within 30 days of receipt.
+- **Liability cap:** Each party's total liability shall not exceed the fees paid in the twelve months before the claim.
+- **Governing law:** Not stated
+
+## Before signing
+
+- [ ] [medium] Steep late-payment interest (1%+/month) (clause 3: 2. Payment)
+- [ ] [medium] Termination for convenience (clause 5: 4. Termination)
+- [ ] [undefined] "Statement of Work" is used 1 time(s) but never defined
+
+## Risk findings
+
+- **Findings:** 0 high, 2 medium, 1 low
+
+- **[medium] Steep late-payment interest (1%+/month)** (clause 3: 2. Payment)
+  - Excerpt: "interest at 1.5% per month"
+  - Why it matters: Late-payment interest of 1% per month is 12% a year or more — expensive for a short delay, and it compounds the cost of any genuine invoice dispute.
+  - Suggested rewrite: Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts.
+- **[medium] Termination for convenience** (clause 5: 4. Termination)
+  - Excerpt: "Termination Either party may terminate this agreement for convenience"
+  - Why it matters: Either side can walk away without a breach — the work, investment or pipeline built around the contract can be ended at will.
+  - Suggested rewrite: Limit termination for convenience to after an initial term, require longer notice, or add a wind-down / payment for work already done.
+- **[low] All fees become immediately due on termination** (clause 5: 4. Termination)
+  - Excerpt: "all unpaid fees become immediately due"
+  - Why it matters: Ending the contract accelerates every unpaid fee at once, even for work not yet delivered.
+  - Suggested rewrite: Limit acceleration to fees for work already delivered and accepted.
+
+## Obligations
+
+Obligations: **2**
+
+| Due | Actor | Clause | Obligation |
+| --- | ----- | ------ | ---------- |
+| within 30 days | Acme | 3: 2. Payment | Acme shall pay all undisputed invoices within 30 days of receipt. |
+| no deadline | Beta | 2: 1. Services | Beta shall provide the consulting services described in each Statement of Work. |
+
+## Defined terms
+
+### Used but never defined
+
+- **"Statement of Work"** — used 1 time(s), first in clause 2: 1. Services
+
+## Cross-references
+
+No cross-references found.
+
+## Personal data
+
+No personal data found in the contract text.
+
+This is a pattern-based review aid, not legal advice. Have a lawyer read the contract before signing.
