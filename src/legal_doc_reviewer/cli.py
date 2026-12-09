@@ -26,6 +26,12 @@ from .fixes import (
     render_fix_json,
     render_fix_markdown,
 )
+from .full_review import (
+    render_full_review_html,
+    render_full_review_json,
+    render_full_review_markdown,
+    run_full_review,
+)
 from .ical import render_calendar
 from .ingest import UnsupportedFormatError, load_text
 from .obligations import (
@@ -330,6 +336,41 @@ def _cmd_xrefs(
         _write_report(report_json, render_xrefs_json(report))
         print(f"  report written: {report_json}")
     return 0
+
+
+def _cmd_full_review(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+    report_html: Path | None,
+    rules: list | None = None,
+    fail_on: str | None = None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    full = run_full_review(text, source=str(path), rules=rules)
+
+    if as_json:
+        print(render_full_review_json(full))
+    else:
+        print(render_full_review_markdown(full), end="")
+    if report_md is not None:
+        _write_report(report_md, render_full_review_markdown(full))
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_full_review_json(full))
+        print(f"  report written: {report_json}")
+    if report_html is not None:
+        _write_report(report_html, render_full_review_html(full))
+        print(f"  report written: {report_html}")
+    return 1 if _fail_on_tripped(full.review, fail_on) else 0
 
 
 def _cmd_diff(
@@ -788,6 +829,37 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the cross-references report as JSON to PATH.",
     )
 
+    full_review_cmd = sub.add_parser(
+        "full-review",
+        help="Run every check on a contract and print one combined "
+        "report with a sign-off verdict.",
+    )
+    full_review_cmd.add_argument("file", type=Path, help="Contract file.")
+    full_review_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the full review as JSON instead of Markdown.",
+    )
+    full_review_cmd.add_argument(
+        "--fail-on", choices=_SEVERITY_CHOICES, default=None,
+        help="Exit 1 if any finding at or above this severity exists.",
+    )
+    full_review_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the full review as a Markdown report to PATH.",
+    )
+    full_review_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the full review as a JSON report to PATH.",
+    )
+    full_review_cmd.add_argument(
+        "--report-html", type=Path, default=None, metavar="PATH",
+        help="Also write the full review as a standalone HTML report to PATH.",
+    )
+    full_review_cmd.add_argument(
+        "--rules", type=Path, default=None, metavar="PATH",
+        help="Also apply user-defined rules from a JSON file.",
+    )
+
     fix_cmd = sub.add_parser(
         "fix",
         help="Rewrite risky clauses with their suggested safer wording "
@@ -928,6 +1000,19 @@ def main(argv: list[str] | None = None) -> int:
             args.as_json,
             args.report_md,
             args.report_json,
+        )
+    if args.command == "full-review":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_full_review(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+            args.report_html,
+            rules,
+            args.fail_on,
         )
     if args.command == "fix":
         if not args.file.is_file():

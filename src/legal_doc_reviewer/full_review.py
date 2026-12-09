@@ -22,6 +22,7 @@ aid, not legal advice; every report carries that disclaimer.
 
 from __future__ import annotations
 
+import html as _html
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +34,7 @@ from .definitions import (
 )
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
-from .report import review_to_dict
+from .report import HTML_STYLE, review_to_dict
 from .scoring import DocumentReview, review_document
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
@@ -41,6 +42,7 @@ from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
 __all__ = [
     "FullReview",
     "full_review_to_dict",
+    "render_full_review_html",
     "render_full_review_json",
     "render_full_review_markdown",
     "run_full_review",
@@ -155,6 +157,157 @@ def full_review_to_dict(review: FullReview) -> dict:
 def render_full_review_json(review: FullReview) -> str:
     """Render *review* as indented JSON."""
     return json.dumps(full_review_to_dict(review), indent=2)
+
+
+def _esc(value: str) -> str:
+    return _html.escape(value)
+
+
+def render_full_review_html(review: FullReview) -> str:
+    """Render *review* as a standalone HTML page (no external assets).
+
+    Same content as the Markdown report: verdict, at-a-glance summary,
+    before-signing checklist, then one section per check. All
+    contract-derived text is HTML-escaped, so a clause containing
+    markup can never break out of the page.
+    """
+    name = _esc(Path(review.source).name) if review.source else "contract"
+    summary = review.summary
+    parts: list[str] = [
+        "<!DOCTYPE html>",
+        "<html lang=\"en\"><head><meta charset=\"utf-8\">",
+        f"<title>Full review: {name}</title>",
+        f"<style>{HTML_STYLE}</style></head><body>",
+        f"<h1>Full review: {name}</h1>",
+        f"<p>Source: <code>{_esc(review.source)}</code></p>" if review.source else "",
+        f"<p><strong>Verdict: {_esc(review.verdict)}</strong> — "
+        f"{review.open_issues} open issue(s)</p>",
+        f"<p>Risk score: <strong>{review.review.risk_score} "
+        f"({review.review.risk_band})</strong> across "
+        f"{review.review.clauses_reviewed} clauses</p>",
+        "<h2>At a glance</h2><table>"
+        "<tr><th>Field</th><th>Value</th></tr>"
+        f"<tr><td>Parties</td><td>{_esc(', '.join(summary.parties) if summary.parties else 'Not stated')}</td></tr>"
+        f"<tr><td>Effective date</td><td>{_esc(_value(summary.effective_date))}</td></tr>"
+        f"<tr><td>Term</td><td>{_esc(_value(summary.term))}</td></tr>"
+        f"<tr><td>Payment terms</td><td>{_esc(_value(summary.payment_terms))}</td></tr>"
+        f"<tr><td>Liability cap</td><td>{_esc(_value(summary.liability_cap))}</td></tr>"
+        f"<tr><td>Governing law</td><td>{_esc(_value(summary.governing_law))}</td></tr>"
+        "</table>",
+    ]
+    parts.append("<h2>Before signing</h2>")
+    checklist = _checklist(review)[2:]  # drop the "## Before signing" heading
+    if len(checklist) == 2 and checklist[0].startswith("No open issues"):
+        parts.append(f"<p>{_esc(checklist[0])}</p>")
+    else:
+        parts.append("<ul>")
+        for line in checklist:
+            if line.startswith("- [ ] "):
+                parts.append(f"<li>{_esc(line[6:])}</li>")
+        parts.append("</ul>")
+    parts.append("<h2>Risk findings</h2>")
+    if not review.review.findings:
+        parts.append("<p>No risky clauses found.</p>")
+    for finding in review.review.findings:
+        parts.append(
+            f"<div class=\"finding {finding.severity}\">"
+            f"<p><span class=\"badge\">{finding.severity}</span> "
+            f"<strong>{_esc(finding.title)}</strong> "
+            f"(clause {finding.clause_index}: {_esc(finding.clause_heading)})</p>"
+            f"<p>Excerpt: <q>{_esc(finding.excerpt)}</q></p>"
+            f"<p>Why it matters: {_esc(finding.explanation)}</p>"
+            f"<p>Suggested rewrite: {_esc(finding.suggestion)}</p></div>"
+        )
+    parts.append("<h2>Obligations</h2>")
+    if not review.obligations:
+        parts.append("<p>No obligations found.</p>")
+    else:
+        parts.append(
+            "<table><tr><th>Due</th><th>Actor</th><th>Clause</th>"
+            "<th>Obligation</th></tr>"
+        )
+        for item in review.obligations:
+            if item.date is not None:
+                due = item.date
+            elif item.days is not None:
+                due = f"within {item.days} days"
+            elif item.recurring is not None:
+                due = item.recurring
+            else:
+                due = "no deadline"
+            parts.append(
+                f"<tr><td>{_esc(due)}</td><td>{_esc(item.actor)}</td>"
+                f"<td>{item.clause_index}: {_esc(item.clause_heading)}</td>"
+                f"<td>{_esc(item.action)}</td></tr>"
+            )
+        parts.append("</table>")
+    parts.append("<h2>Defined terms</h2>")
+    if review.defined_terms.undefined:
+        parts.append("<h3>Used but never defined</h3><ul>")
+        for use in review.defined_terms.undefined:
+            parts.append(
+                f"<li><strong>{_esc(use.term)}</strong> — used "
+                f"{use.uses} time(s), first in clause "
+                f"{use.first_clause_index + 1}: "
+                f"{_esc(use.first_clause_heading)}</li>"
+            )
+        parts.append("</ul>")
+    if review.defined_terms.unused:
+        parts.append("<h3>Defined but never used</h3><ul>")
+        for term in review.defined_terms.unused:
+            parts.append(
+                f"<li><strong>{_esc(term.term)}</strong> — defined in "
+                f"clause {term.clause_index + 1}: "
+                f"{_esc(term.clause_heading)}</li>"
+            )
+        parts.append("</ul>")
+    if not review.defined_terms.defined and not review.defined_terms.undefined:
+        parts.append("<p>No defined terms and no undefined capitalised terms.</p>")
+    parts.append("<h2>Cross-references</h2>")
+    if review.xrefs.dangling:
+        parts.append("<h3>Dangling references</h3><ul>")
+        for ref in review.xrefs.dangling:
+            parts.append(
+                f"<li><strong>{ref.kind.title()} {_esc(ref.target)}</strong> "
+                f"— cited in clause {ref.clause_index + 1}: "
+                f"{_esc(ref.clause_heading)} — "
+                f"<q>{_esc(ref.excerpt)}</q></li>"
+            )
+        parts.append("</ul>")
+    if review.xrefs.external:
+        parts.append("<h3>External references (verify the attachment)</h3><ul>")
+        for ref in review.xrefs.external:
+            parts.append(
+                f"<li><strong>{ref.kind.title()} {_esc(ref.target)}</strong> "
+                f"— cited in clause {ref.clause_index + 1}: "
+                f"{_esc(ref.clause_heading)}</li>"
+            )
+        parts.append("</ul>")
+    if review.xrefs.unreferenced:
+        parts.append("<h3>Attached but never referenced</h3><ul>")
+        for item in review.xrefs.unreferenced:
+            parts.append(
+                f"<li><strong>{item.kind.title()} {_esc(item.target)}</strong> "
+                f"— {_esc(item.heading)}</li>"
+            )
+        parts.append("</ul>")
+    if not review.xrefs.references and not review.xrefs.external:
+        parts.append("<p>No cross-references found.</p>")
+    parts.append("<h2>Personal data</h2>")
+    if not review.pii:
+        parts.append("<p>No personal data found in the contract text.</p>")
+    else:
+        parts.append("<ul>")
+        for finding in review.pii:
+            parts.append(
+                f"<li><strong>{finding.kind}</strong> in clause "
+                f"{finding.clause_index}: {_esc(finding.clause_heading)} "
+                f"(masked as <code>{finding.placeholder}</code>)</li>"
+            )
+        parts.append("</ul>")
+    parts.append(f"<p class=\"disclaimer\">{_esc(_DISCLAIMER)}</p>")
+    parts.append("</body></html>")
+    return "\n".join(p for p in parts if p != "")
 
 
 def _value(value: str | None) -> str:
