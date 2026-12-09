@@ -1,0 +1,12 @@
+SERVICES AGREEMENT
+
+This Services Agreement is entered into between Acme Corp ("Acme") and Beta Ltd ("Beta").
+
+1. Definitions
+"Services" means the consulting services described in each Statement of Work. "Confidential Information" means any non-public information disclosed by Acme to Beta. "Deliverables" shall mean the reports produced under this agreement.
+
+2. Services
+Acme shall provide the Services. Beta shall pay for the Services within 30 days. The Deliverables must meet the Acceptance Criteria. Beta shall deliver the Project Plan on request.
+
+3. Term
+This agreement has an initial term of 2 years.
