@@ -26,7 +26,8 @@ def test_json_has_every_section():
     assert data["obligations"]["obligations"] == 2
     assert len(data["obligations"]["items"]) == 2
     assert data["defined_terms"]["undefined"][0]["term"] == "Statement of Work"
-    assert data["pii"]["findings"] == []
+    assert data["pii"]["findings"] == 0
+    assert data["pii"]["items"] == []
     assert "not legal advice" in data["disclaimer"]
 
 
