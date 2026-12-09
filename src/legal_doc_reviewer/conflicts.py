@@ -130,8 +130,10 @@ _NOTICE = re.compile(
 )
 
 #: "$10,000" / "USD 50,000" / "$1.5 million" / "2 million dollars".
+#: No leading ``\b`` — ``$`` is a non-word character, so a word
+#: boundary never sits before it and ``\b\$10,000`` can never match.
 _MONEY = re.compile(
-    r"""\b(?:(?P<cur>\$|USD|US\$)\s*)?
+    r"""(?<!\w)(?:(?P<cur>\$|USD|US\$)\s*)?
         (?P<amount>\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)
         \s*(?P<scale>million|billion)?\s*(?:dollars?\b)?""",
     re.IGNORECASE | re.VERBOSE,
