@@ -243,6 +243,28 @@ def render_full_review_html(review: FullReview) -> str:
             f"<p>Why it matters: {_esc(finding.explanation)}</p>"
             f"<p>Suggested rewrite: {_esc(finding.suggestion)}</p></div>"
         )
+    parts.append("<h2>Clauses by category</h2>")
+    if not review.review.category_breakdown:
+        parts.append("<p>No clauses classified.</p>")
+    else:
+        findings_by_category: dict[str, int] = {}
+        for finding in review.review.findings:
+            key = finding.category
+            findings_by_category[key] = findings_by_category.get(key, 0) + 1
+        parts.append(
+            "<table><tr><th>Category</th><th>Clauses</th>"
+            "<th>Findings</th></tr>"
+        )
+        for category in sorted(
+            review.review.category_breakdown,
+            key=lambda c: -review.review.category_breakdown[c],
+        ):
+            parts.append(
+                f"<tr><td>{_esc(category)}</td>"
+                f"<td>{review.review.category_breakdown[category]}</td>"
+                f"<td>{findings_by_category.get(category, 0)}</td></tr>"
+            )
+        parts.append("</table>")
     parts.append("<h2>Obligations</h2>")
     if not review.obligations:
         parts.append("<p>No obligations found.</p>")
