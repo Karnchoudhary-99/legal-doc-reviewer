@@ -15,6 +15,11 @@ from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .config import ConfigError, load_config
+from .conflicts import (
+    check_conflicts,
+    render_conflicts_json,
+    render_conflicts_markdown,
+)
 from .contract_type import ContractType, from_slug
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .definitions import (
@@ -357,6 +362,37 @@ def _cmd_xrefs(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_xrefs_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_conflicts(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_conflicts(text)
+
+    if as_json:
+        print(render_conflicts_json(report))
+    else:
+        print(render_conflicts_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_conflicts_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_conflicts_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -863,6 +899,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the cross-references report as JSON to PATH.",
     )
 
+    conflicts_cmd = sub.add_parser(
+        "conflicts",
+        help="Check a contract for internal contradictions: two clauses "
+        "stating different termination notice periods, liability caps, "
+        "governing laws or payment terms.",
+    )
+    conflicts_cmd.add_argument("file", type=Path, help="Contract file.")
+    conflicts_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the conflicts report as JSON instead of text.",
+    )
+    conflicts_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the conflicts report as Markdown to PATH.",
+    )
+    conflicts_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the conflicts report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1044,6 +1100,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_xrefs(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "conflicts":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_conflicts(
             args.file,
             args.as_json,
             args.report_md,
