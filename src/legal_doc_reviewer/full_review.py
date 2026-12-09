@@ -14,10 +14,11 @@ renderer lives in :mod:`legal_doc_reviewer.report` style in
 
 The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
-cross-references, no undefined capitalised terms, and no PII left in
-the text. Anything else is "Review before signing" — or "Do not sign
-yet" when a high-severity finding is present. The verdict is a review
-aid, not legal advice; every report carries that disclaimer.
+cross-references, no undefined capitalised terms, no internal
+conflicts, and no PII left in the text. Anything else is "Review
+before signing" — or "Do not sign yet" when a high-severity finding
+is present. The verdict is a review aid, not legal advice; every
+report carries that disclaimer.
 """
 
 from __future__ import annotations
@@ -27,6 +28,12 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .conflicts import (
+    CONCEPT_LABELS,
+    ConflictsReport,
+    check_conflicts,
+    conflicts_to_dict,
+)
 from .contract_type import ContractType, detect_contract_type
 from .definitions import (
     DefinedTermsReport,
@@ -74,6 +81,7 @@ class FullReview:
     obligations: tuple[Obligation, ...] = ()
     defined_terms: DefinedTermsReport = field(default_factory=DefinedTermsReport)
     xrefs: CrossRefsReport = field(default_factory=CrossRefsReport)
+    conflicts: ConflictsReport = field(default_factory=ConflictsReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -82,9 +90,10 @@ class FullReview:
 
         High- and medium-severity findings, dangling references,
         capitalised terms used but never defined, definitions never
-        used, attachments never referenced, and PII left in the text.
-        Low-severity findings are noted in the report but do not count
-        as open issues — they are polish, not blockers.
+        used, attachments never referenced, internal conflicts, and
+        PII left in the text. Low-severity findings are noted in the
+        report but do not count as open issues — they are polish, not
+        blockers.
         """
         counts = self.review.counts
         return (
@@ -94,6 +103,7 @@ class FullReview:
             + len(self.defined_terms.undefined)
             + len(self.defined_terms.unused)
             + len(self.xrefs.unreferenced)
+            + len(self.conflicts.conflicts)
             + len(self.pii)
         )
 
@@ -126,6 +136,7 @@ def run_full_review(
     obligations = tuple(extract_obligations(text))
     defined_terms = check_defined_terms(text)
     xrefs = check_cross_references(text)
+    conflicts = check_conflicts(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -135,6 +146,7 @@ def run_full_review(
         obligations=obligations,
         defined_terms=defined_terms,
         xrefs=xrefs,
+        conflicts=conflicts,
         pii=pii,
     )
 
@@ -166,6 +178,7 @@ def full_review_to_dict(review: FullReview) -> dict:
             render_definitions_json(review.defined_terms)
         ),
         "cross_references": json.loads(render_xrefs_json(review.xrefs)),
+        "conflicts": conflicts_to_dict(review.conflicts),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -340,6 +353,25 @@ def render_full_review_html(review: FullReview) -> str:
         parts.append("</ul>")
     if not review.xrefs.references and not review.xrefs.external:
         parts.append("<p>No cross-references found.</p>")
+    parts.append("<h2>Internal conflicts</h2>")
+    if not review.conflicts.conflicts:
+        parts.append("<p>No internal conflicts found.</p>")
+    else:
+        for conflict in review.conflicts.conflicts:
+            parts.append(f"<h3>{_esc(conflict.label)}</h3><ul>")
+            for value in conflict.values:
+                qualifier = (
+                    f" ({_esc(value.qualifier)})" if value.qualifier else ""
+                )
+                heading = (
+                    value.clause_heading or f"Clause {value.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>{_esc(value.display)}</strong>"
+                    f"{qualifier} — clause {value.clause_index}: "
+                    f"{_esc(heading)} — <q>{_esc(value.excerpt)}</q></li>"
+                )
+            parts.append("</ul>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -389,6 +421,12 @@ def _checklist(review: FullReview) -> list[str]:
             f"[unreferenced] {item.kind.title()} {item.target} is "
             "attached but never referenced"
         )
+    for conflict in review.conflicts.conflicts:
+        stated = ", ".join(
+            f"{value.display} (clause {value.clause_index})"
+            for value in conflict.values
+        )
+        items.append(f"[conflict] {conflict.label}: {stated}")
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -545,6 +583,38 @@ def _xrefs_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _conflicts_section(review: FullReview) -> list[str]:
+    """The internal-conflicts check as a Markdown section."""
+    report = review.conflicts
+    lines = ["## Internal conflicts", ""]
+    if report.concepts_checked:
+        checked = ", ".join(
+            f"{CONCEPT_LABELS[c]} ({len(report.values_for(c))} value(s))"
+            for c in report.concepts_checked
+        )
+        lines.append(f"Checked: {checked}.")
+        lines.append("")
+    if not report.conflicts:
+        lines.append("No internal conflicts found.")
+        lines.append("")
+        return lines
+    lines.append(f"Conflicts: **{len(report.conflicts)}**")
+    lines.append("")
+    for conflict in report.conflicts:
+        lines.append(f"### {conflict.label}")
+        lines.append("")
+        for value in conflict.values:
+            qualifier = f" ({value.qualifier})" if value.qualifier else ""
+            heading = value.clause_heading or f"Clause {value.clause_index}"
+            lines.append(
+                f"- **{value.display}**{qualifier} — "
+                f"clause {value.clause_index}: {heading}"
+            )
+            lines.append(f"  > {value.excerpt}")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -636,6 +706,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_obligations_section(review))
     lines.extend(_defined_terms_section(review))
     lines.extend(_xrefs_section(review))
+    lines.extend(_conflicts_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

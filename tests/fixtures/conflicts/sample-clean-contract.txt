@@ -1,0 +1,27 @@
+CONSULTING AGREEMENT
+
+This Consulting Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Termination
+Either party may terminate this agreement on 30 days' written notice.
+
+2. Termination Restated
+Termination requires thirty (30) days' written notice to the other
+party.
+
+3. Limitation of Liability
+Neither party's liability shall exceed $10,000 per claim, and $50,000
+in the aggregate.
+
+4. Governing Law
+This agreement is governed by the laws of Delaware.
+
+5. Governing Law Restated
+Delaware law shall govern this agreement.
+
+6. Payment
+Acme shall pay all invoices net 30.
+
+7. Renewal
+This agreement renews automatically unless either party gives 90 days'
+written notice of non-renewal.

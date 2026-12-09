@@ -1,0 +1,43 @@
+SERVICES AGREEMENT
+
+This Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Termination
+Either party may terminate this agreement on thirty (30) days' written
+notice.
+
+2. Termination for Cause
+Either party may terminate this agreement for cause on 90 days' written
+notice.
+
+3. Limitation of Liability
+Neither party's liability shall exceed $10,000 per claim.
+
+4. Aggregate Cap
+The total liability cap is $50,000 in the aggregate.
+
+5. Liability Limit
+Each party's total liability under this agreement shall not exceed
+$25,000.
+
+6. Maximum Liability
+In no event shall either party's total liability exceed $100,000.
+
+7. Governing Law
+This agreement is governed by the laws of the State of Delaware.
+
+8. Disputes
+The laws of California shall govern any dispute under this agreement.
+
+9. Payment
+Acme shall pay all invoices net 30.
+
+10. Fees
+Payment is due within 14 days of invoice.
+
+11. Renewal
+This agreement renews automatically unless either party gives ninety
+days' written notice of non-renewal.
+
+12. Termination Restated
+Termination requires 30 days' written notice to the other party.

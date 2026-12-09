@@ -67,6 +67,12 @@ Obligations: **2**
 
 No cross-references found.
 
+## Internal conflicts
+
+Checked: Termination notice period (1 value(s)), Payment terms (1 value(s)).
+
+No internal conflicts found.
+
 ## Personal data
 
 No personal data found in the contract text.

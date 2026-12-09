@@ -31,7 +31,8 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Executive summary (`summarize`): one-page plain-language summary — parties, dates, economics, risk, obligations
 - [x] Defined-terms check (`defined-terms`): which terms are defined, which capitalised terms are used but never defined, which definitions are never used
 - [x] Cross-reference check (`xrefs`): section/clause/article references that resolve or dangle, external exhibit/schedule references, attached-but-unreferenced exhibits
-- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, personal data
+- [x] Internal conflict check (`conflicts`): two clauses stating different values for the same thing — termination notice, renewal notice, liability cap, governing law, payment terms
+- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
 
@@ -50,6 +51,7 @@ legal-doc-reviewer fix contract.txt --report-md fix-report.md
 legal-doc-reviewer summarize contract.txt --report-md summary.md
 legal-doc-reviewer defined-terms contract.txt --report-md defined-terms.md
 legal-doc-reviewer xrefs contract.txt --report-md xrefs.md
+legal-doc-reviewer conflicts tests/fixtures/conflicts/sample-conflict-contract.txt --report-md conflicts.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -225,21 +227,45 @@ legal-doc-reviewer xrefs contract.txt
 legal-doc-reviewer xrefs contract.txt --json
 ```
 
+## Internal conflicts
+
+`conflicts <file>` checks whether the contract contradicts itself:
+one clause says termination needs 30 days' notice and another says
+90; the liability cap is $10,000 in one clause and $50,000 in
+another; the governing law is Delaware in one place and California
+in another. It extracts the comparable value each clause states for
+five concepts — termination notice, renewal notice, liability cap,
+governing law, payment terms — and flags a concept when two clauses
+state different values for it. The same value restated is consistent,
+not a conflict. Termination and renewal notice are different
+concepts, and a "per claim" cap is a different cap from an
+"aggregate" cap, so none of those raise false alarms. `--json` /
+`--report-md` / `--report-json` write the report; the generated
+example is `examples/sample-conflicts.md` (the fixture contract:
+4 conflicts — notice 30 vs 90 days, caps $25,000 vs $100,000,
+Delaware vs California, net 30 vs 14 days).
+
+```bash
+legal-doc-reviewer conflicts contract.txt
+legal-doc-reviewer conflicts contract.txt --json
+```
+
 ## Full review
 
 `full-review <file>` runs every check in one pass — risk rules,
-executive summary, obligations, defined terms, cross-references and
-personal data — and prints a single report with a sign-off verdict:
-"Ready to sign" only when there are no high-severity findings, no
-dangling references, no undefined terms and no personal data left in
-the text; a high finding means "Do not sign yet", anything else open
-means "Review before signing". The before-signing checklist lists
-every open issue, worst first, and each section says explicitly when
-it found nothing, so silence never looks like a check that did not
-run. `--json` / `--report-md` / `--report-json` / `--report-html`
-write the report; `--rules` applies custom rules to the risk rollup;
-`--fail-on` exits 1 when a finding at or above the level exists. The
-generated examples are `examples/sample-full-review.md` and
+executive summary, obligations, defined terms, cross-references,
+internal conflicts and personal data — and prints a single report
+with a sign-off verdict: "Ready to sign" only when there are no
+high-severity findings, no dangling references, no undefined terms,
+no internal conflicts and no personal data left in the text; a high
+finding means "Do not sign yet", anything else open means "Review
+before signing". The before-signing checklist lists every open issue,
+worst first, and each section says explicitly when it found nothing,
+so silence never looks like a check that did not run. `--json` /
+`--report-md` / `--report-json` / `--report-html` write the report;
+`--rules` applies custom rules to the risk rollup; `--fail-on` exits
+1 when a finding at or above the level exists. The generated examples
+are `examples/sample-full-review.md` and
 `examples/sample-full-review.html` (the sample contract: verdict
 "Review before signing", 3 open issues).
 
@@ -406,11 +432,23 @@ Pace-rule window work, beyond the roadmap:
   and sentence. Exhibit/schedule references are listed as external
   (verify the attachment) rather than dangling, and an exhibit with a
   heading but no reference is flagged as unreferenced.
+- **Internal conflicts** — the comparable value each clause states
+  for termination notice, renewal notice, liability cap, governing
+  law and payment terms, with a conflict flagged when two clauses
+  state different values for the same concept. Number words
+  ("thirty (30) days"), money scales ("$1.5 million") and place
+  names ("the State of Delaware") are normalised for comparison, and
+  every value is reported as written with its clause and sentence.
+  Guards: termination vs renewal notice are different concepts, caps
+  are only compared within the same qualifier (per-claim vs
+  aggregate), and a restated value is consistent, never flagged.
+  Conflicts block "Ready to sign" in the full review.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
-  personal data) and ends with a verdict: "Ready to sign" only when
+  internal conflicts, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
-  undefined terms and no personal data left in the text; a high
+  undefined terms, no internal conflicts and no personal data left in
+  the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
   issue, worst first; each section says explicitly when it found
