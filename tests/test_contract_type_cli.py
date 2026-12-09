@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from legal_doc_reviewer.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -42,7 +44,7 @@ def test_summarize_without_override_detects(capsys):
 
 
 def test_contract_type_bad_choice_is_usage_error(capsys):
-    assert (
+    with pytest.raises(SystemExit) as excinfo:
         main(["full-review", str(SAMPLE), "--contract-type", "partnership"])
-        == 2
-    )
+    assert excinfo.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
