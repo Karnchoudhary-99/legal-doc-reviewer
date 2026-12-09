@@ -14,6 +14,7 @@ from . import __version__
 from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
+from .contract_type import ContractType, from_slug
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .definitions import (
     check_defined_terms,
@@ -246,12 +247,23 @@ def _cmd_obligations(
     return 0
 
 
+_CONTRACT_TYPE_CHOICES = ("nda", "msa", "services", "employment", "lease", "saas")
+
+
+def _contract_type_override(slug: str | None) -> ContractType | None:
+    """The user's ``--contract-type`` choice as a ContractType, or None."""
+    if slug is None:
+        return None
+    return from_slug(slug)
+
+
 def _cmd_summarize(
     path: Path,
     as_json: bool,
     report_md: Path | None,
     report_json: Path | None,
     rules: list | None = None,
+    contract_type: ContractType | None = None,
 ) -> int:
     try:
         text = load_text(path)
@@ -261,7 +273,7 @@ def _cmd_summarize(
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    summary = summarize_document(text, rules=rules)
+    summary = summarize_document(text, rules=rules, contract_type=contract_type)
 
     if as_json:
         print(render_summary_json(summary))
@@ -346,6 +358,7 @@ def _cmd_full_review(
     report_html: Path | None,
     rules: list | None = None,
     fail_on: str | None = None,
+    contract_type: ContractType | None = None,
 ) -> int:
     try:
         text = load_text(path)
@@ -355,7 +368,9 @@ def _cmd_full_review(
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    full = run_full_review(text, source=str(path), rules=rules)
+    full = run_full_review(
+        text, source=str(path), rules=rules, contract_type=contract_type
+    )
 
     if as_json:
         print(render_full_review_json(full))
@@ -788,6 +803,11 @@ def main(argv: list[str] | None = None) -> int:
         "--rules", type=Path, default=None, metavar="PATH",
         help="Also apply user-defined rules from a JSON file.",
     )
+    summarize_cmd.add_argument(
+        "--contract-type", choices=_CONTRACT_TYPE_CHOICES, default=None,
+        help="State the contract type instead of detecting it "
+        "(nda, msa, services, employment, lease, saas).",
+    )
 
     defined_terms_cmd = sub.add_parser(
         "defined-terms",
@@ -858,6 +878,11 @@ def main(argv: list[str] | None = None) -> int:
     full_review_cmd.add_argument(
         "--rules", type=Path, default=None, metavar="PATH",
         help="Also apply user-defined rules from a JSON file.",
+    )
+    full_review_cmd.add_argument(
+        "--contract-type", choices=_CONTRACT_TYPE_CHOICES, default=None,
+        help="State the contract type instead of detecting it "
+        "(nda, msa, services, employment, lease, saas).",
     )
 
     fix_cmd = sub.add_parser(
@@ -980,6 +1005,7 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             rules,
+            _contract_type_override(args.contract_type),
         )
     if args.command == "defined-terms":
         if not args.file.is_file():
@@ -1013,6 +1039,7 @@ def main(argv: list[str] | None = None) -> int:
             args.report_html,
             rules,
             args.fail_on,
+            _contract_type_override(args.contract_type),
         )
     if args.command == "fix":
         if not args.file.is_file():

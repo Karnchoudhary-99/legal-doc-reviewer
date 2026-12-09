@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-__all__ = ["ContractType", "detect_contract_type"]
+__all__ = ["ContractType", "detect_contract_type", "from_slug"]
 
 #: Human-readable labels, in the order types are tried on a tie.
 _LABELS = {
@@ -109,6 +109,23 @@ class ContractType:
     @property
     def known(self) -> bool:
         return self.type != "unknown"
+
+
+def from_slug(slug: str) -> ContractType:
+    """A :class:`ContractType` for a known slug (user override).
+
+    The user knows the type better than the heuristic, so an override
+    is reported with "high" confidence and the signal "user override".
+    Raises ``ValueError`` for an unknown slug.
+    """
+    if slug not in _LABELS:
+        raise ValueError(f"unknown contract type: {slug!r}")
+    return ContractType(
+        type=slug,
+        label=_LABELS[slug],
+        confidence="high",
+        signals=("user override",),
+    )
 
 
 def _title(text: str) -> str:
