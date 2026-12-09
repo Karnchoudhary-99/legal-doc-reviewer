@@ -26,15 +26,21 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .definitions import DefinedTermsReport, check_defined_terms
-from .obligations import Obligation, extract_obligations
-from .pii import PIIFinding, detect_pii
+from .definitions import (
+    DefinedTermsReport,
+    check_defined_terms,
+    render_definitions_json,
+)
+from .obligations import Obligation, extract_obligations, obligations_to_dict
+from .pii import PIIFinding, detect_pii, pii_to_dict
+from .report import review_to_dict
 from .scoring import DocumentReview, review_document
-from .summary import ContractSummary, summarize_document
-from .xrefs import CrossRefsReport, check_cross_references
+from .summary import ContractSummary, render_summary_json, summarize_document
+from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
 
 __all__ = [
     "FullReview",
+    "full_review_to_dict",
     "render_full_review_json",
     "render_full_review_markdown",
     "run_full_review",
@@ -119,3 +125,33 @@ def run_full_review(
         xrefs=xrefs,
         pii=pii,
     )
+
+
+def full_review_to_dict(review: FullReview) -> dict:
+    """Serialize *review* (as written by ``--report-json`` / ``--json``).
+
+    Each section reuses the dict the owning module already produces,
+    so the full-review JSON can never disagree with the individual
+    subcommand reports on the same file.
+    """
+    return {
+        "source": review.source,
+        "verdict": review.verdict,
+        "open_issues": review.open_issues,
+        "disclaimer": _DISCLAIMER,
+        "risk": review_to_dict(review.review, review.source),
+        "summary": json.loads(render_summary_json(review.summary)),
+        "obligations": obligations_to_dict(
+            list(review.obligations), review.source
+        ),
+        "defined_terms": json.loads(
+            render_definitions_json(review.defined_terms)
+        ),
+        "cross_references": json.loads(render_xrefs_json(review.xrefs)),
+        "pii": pii_to_dict(list(review.pii), review.source),
+    }
+
+
+def render_full_review_json(review: FullReview) -> str:
+    """Render *review* as indented JSON."""
+    return json.dumps(full_review_to_dict(review), indent=2)
