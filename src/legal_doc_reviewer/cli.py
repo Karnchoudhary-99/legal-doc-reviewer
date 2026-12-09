@@ -14,6 +14,7 @@ from . import __version__
 from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
+from .config import ConfigError, load_config
 from .contract_type import ContractType, from_slug
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .definitions import (
@@ -248,6 +249,16 @@ def _cmd_obligations(
 
 
 _CONTRACT_TYPE_CHOICES = ("nda", "msa", "services", "employment", "lease", "saas")
+
+
+def _add_config_argument(parser) -> None:
+    """Add the shared ``--config`` flag to a subcommand parser."""
+    parser.add_argument(
+        "--config", type=Path, default=None, metavar="PATH",
+        help="Load defaults from a config file (default: discover "
+        ".legal-doc-reviewer.toml or [tool.legal-doc-reviewer] in "
+        "pyproject.toml). Flags on the command line win.",
+    )
 
 
 def _contract_type_override(slug: str | None) -> ContractType | None:
@@ -664,6 +675,7 @@ def main(argv: list[str] | None = None) -> int:
         "--report-html", type=Path, default=None, metavar="PATH",
         help="Also write the review as a standalone HTML report to PATH.",
     )
+    _add_config_argument(review)
 
     review_dir = sub.add_parser(
         "review-dir",
@@ -694,6 +706,7 @@ def main(argv: list[str] | None = None) -> int:
         "--report-html", type=Path, default=None, metavar="PATH",
         help="Write a combined HTML report for the folder to PATH.",
     )
+    _add_config_argument(review_dir)
 
     evaluate_cmd = sub.add_parser(
         "evaluate",
@@ -808,6 +821,7 @@ def main(argv: list[str] | None = None) -> int:
         help="State the contract type instead of detecting it "
         "(nda, msa, services, employment, lease, saas).",
     )
+    _add_config_argument(summarize_cmd)
 
     defined_terms_cmd = sub.add_parser(
         "defined-terms",
@@ -884,6 +898,7 @@ def main(argv: list[str] | None = None) -> int:
         help="State the contract type instead of detecting it "
         "(nda, msa, services, employment, lease, saas).",
     )
+    _add_config_argument(full_review_cmd)
 
     fix_cmd = sub.add_parser(
         "fix",
@@ -923,7 +938,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "evaluate":
         return _cmd_evaluate(args.min_f1, args.report_md)
     try:
-        rules = _load_rules(getattr(args, "rules", None))
+        config = load_config(getattr(args, "config", None))
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        rules = _load_rules(getattr(args, "rules", None) or config.rules)
     except CustomRuleError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -938,8 +958,8 @@ def main(argv: list[str] | None = None) -> int:
             args.file,
             args.clauses,
             args.as_json,
-            args.min_severity,
-            args.fail_on,
+            args.min_severity or config.min_severity,
+            args.fail_on or config.fail_on,
             args.report_md,
             args.report_json,
             rules,
@@ -951,8 +971,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return _cmd_review_dir(
             args.directory,
-            args.min_severity,
-            args.fail_on,
+            args.min_severity or config.min_severity,
+            args.fail_on or config.fail_on,
             args.report_md,
             args.report_json,
             rules,
@@ -1005,7 +1025,9 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             rules,
-            _contract_type_override(args.contract_type),
+            _contract_type_override(
+                args.contract_type or config.contract_type
+            ),
         )
     if args.command == "defined-terms":
         if not args.file.is_file():
@@ -1038,8 +1060,10 @@ def main(argv: list[str] | None = None) -> int:
             args.report_json,
             args.report_html,
             rules,
-            args.fail_on,
-            _contract_type_override(args.contract_type),
+            args.fail_on or config.fail_on,
+            _contract_type_override(
+                args.contract_type or config.contract_type
+            ),
         )
     if args.command == "fix":
         if not args.file.is_file():
