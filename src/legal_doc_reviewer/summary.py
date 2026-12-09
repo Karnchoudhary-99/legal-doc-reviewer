@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 from .categories import classify_clause
 from .clauses import split_clauses
+from .contract_type import ContractType, detect_contract_type
 from .obligations import extract_obligations
 from .scoring import Finding, review_document
 
@@ -126,6 +127,9 @@ class ContractSummary:
     payment_days: int | None = None  # "within N days" / "net N"
     liability_cap: str | None = None  # cap sentence, as written
     governing_law: str | None = None
+    contract_type: ContractType = field(
+        default_factory=lambda: ContractType("unknown", "Unknown", "none")
+    )
     clauses_reviewed: int = 0
     risk_score: int = 0
     risk_band: str = "Low"
@@ -135,9 +139,18 @@ class ContractSummary:
     category_breakdown: dict[str, int] = field(default_factory=dict)
 
 
-def summarize_document(text: str, rules: list | None = None) -> ContractSummary:
-    """Build the executive summary of *text* (see module docstring)."""
+def summarize_document(
+    text: str,
+    rules: list | None = None,
+    contract_type: ContractType | None = None,
+) -> ContractSummary:
+    """Build the executive summary of *text* (see module docstring).
+
+    *contract_type* overrides detection (the caller knows better than
+    the heuristic); when omitted the type is detected from the text.
+    """
     review = review_document(text, rules=rules)
+    detected = contract_type or detect_contract_type(text)
     obligations = extract_obligations(text)
     clauses = split_clauses(text)
     preamble = clauses[0][1] if clauses and not clauses[0][0] else text[:500]
@@ -198,6 +211,7 @@ def summarize_document(text: str, rules: list | None = None) -> ContractSummary:
         payment_days=payment_days,
         liability_cap=liability_cap,
         governing_law=governing_law,
+        contract_type=detected,
         clauses_reviewed=review.clauses_reviewed,
         risk_score=review.risk_score,
         risk_band=review.risk_band,
@@ -231,6 +245,12 @@ def render_summary_json(summary: ContractSummary) -> str:
             "payment_days": summary.payment_days,
             "liability_cap": summary.liability_cap,
             "governing_law": summary.governing_law,
+            "contract_type": {
+                "type": summary.contract_type.type,
+                "label": summary.contract_type.label,
+                "confidence": summary.contract_type.confidence,
+                "signals": list(summary.contract_type.signals),
+            },
             "clauses_reviewed": summary.clauses_reviewed,
             "risk_score": summary.risk_score,
             "risk_band": summary.risk_band,
@@ -254,6 +274,12 @@ def render_summary_markdown(summary: ContractSummary) -> str:
     lines.append("")
     lines.append(
         f"- **Parties:** {', '.join(summary.parties) if summary.parties else 'Not stated'}"
+    )
+    lines.append(
+        f"- **Contract type:** {summary.contract_type.label}"
+        f" ({summary.contract_type.confidence} confidence)"
+        if summary.contract_type.known
+        else "- **Contract type:** Unknown"
     )
     lines.append(f"- **Effective date:** {_value(summary.effective_date)}")
     lines.append(f"- **Term:** {_value(summary.term)}")
