@@ -16,6 +16,11 @@ from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .diff import diff_documents, render_diff_json, render_diff_markdown
+from .fixes import (
+    apply_fixes,
+    render_fix_json,
+    render_fix_markdown,
+)
 from .ical import render_calendar
 from .ingest import UnsupportedFormatError, load_text
 from .obligations import (
@@ -49,6 +54,83 @@ def _fail_on_tripped(review: DocumentReview, fail_on: str | None) -> bool:
         return False
     threshold = SEVERITY_ORDER[fail_on]
     return any(SEVERITY_ORDER[f.severity] <= threshold for f in review.findings)
+
+
+def _cmd_fix(
+    path: Path,
+    output: Path | None,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+    rules: list | None = None,
+    fail_on: str | None = None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    result = apply_fixes(text, rules=rules)
+    if output is None:
+        output = path.with_name(f"{path.stem}.fixed.txt")
+
+    def note(message: str) -> None:
+        # In --json mode stdout must stay parseable JSON; status notes
+        # go to stderr instead.
+        print(message, file=sys.stderr if as_json else sys.stdout)
+
+    if as_json:
+        print(render_fix_json(result, path))
+    else:
+        print(
+            f"{path}: {len(result.before.findings)} finding(s) -> "
+            f"{len(result.after.findings)}, risk "
+            f"{result.before.risk_score} ({result.before.risk_band}) -> "
+            f"{result.after.risk_score} ({result.after.risk_band})"
+        )
+        for fix in result.applied:
+            heading = fix.clause_heading or f"Clause {fix.clause_index}"
+            print(
+                f"  [fixed] {fix.severity.upper()} — {fix.title} "
+                f"(clause {fix.clause_index}: {heading})"
+            )
+        for fix in result.skipped:
+            heading = fix.clause_heading or f"Clause {fix.clause_index}"
+            print(
+                f"  [manual] {fix.title} "
+                f"(clause {fix.clause_index}: {heading}): {fix.reason}"
+            )
+        if result.new_findings:
+            print("  warning: a fix introduced new finding(s):")
+            for finding in result.new_findings:
+                heading = finding.clause_heading or f"Clause {finding.clause_index}"
+                print(
+                    f"    [+] {finding.severity.upper()} — {finding.title} "
+                    f"(clause {finding.clause_index}: {heading})"
+                )
+        if not result.applied and not result.skipped:
+            print("  No risky clauses found — nothing to fix.")
+    _write_report(output, result.revised_text)
+    note(f"  revised draft written: {output}")
+    if report_md is not None:
+        _write_report(report_md, render_fix_markdown(result, path))
+        note(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_fix_json(result, path))
+        note(f"  report written: {report_json}")
+    if fail_on is None:
+        return 0
+    threshold = SEVERITY_ORDER[fail_on]
+    return (
+        1
+        if any(
+            SEVERITY_ORDER[f.severity] <= threshold for f in result.after.findings
+        )
+        else 0
+    )
 
 
 def _cmd_redact(
@@ -519,8 +601,7 @@ def main(argv: list[str] | None = None) -> int:
         "redact",
         help="Write a redacted copy of a contract with personal data "
         "replaced (email, phone, SSN, card, IBAN).",
-    )
-    redact_cmd.add_argument("file", type=Path, help="Contract file.")
+    )    redact_cmd.add_argument("file", type=Path, help="Contract file.")
     redact_cmd.add_argument(
         "--output", type=Path, default=None, metavar="PATH",
         help="Where to write the redacted copy (default: "
@@ -534,6 +615,40 @@ def main(argv: list[str] | None = None) -> int:
     redact_cmd.add_argument(
         "--report-md", type=Path, default=None, metavar="PATH",
         help="Also write the redaction report as Markdown to PATH.",
+    )
+
+    fix_cmd = sub.add_parser(
+        "fix",
+        help="Rewrite risky clauses with their suggested safer wording "
+        "and write a revised draft (the original is never modified).",
+    )
+    fix_cmd.add_argument("file", type=Path, help="Contract file.")
+    fix_cmd.add_argument(
+        "--output", type=Path, default=None, metavar="PATH",
+        help="Where to write the revised draft (default: "
+        "<name>.fixed.txt next to the source). The draft is always "
+        "plain text, even for PDF/DOCX input.",
+    )
+    fix_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the fix report as JSON instead of text.",
+    )
+    fix_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the fix report as Markdown to PATH.",
+    )
+    fix_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the fix report as JSON to PATH.",
+    )
+    fix_cmd.add_argument(
+        "--rules", type=Path, default=None, metavar="PATH",
+        help="Also apply user-defined rules from a JSON file.",
+    )
+    fix_cmd.add_argument(
+        "--fail-on", choices=_SEVERITY_CHOICES, default=None,
+        help="Exit 1 if any finding at or above this severity remains "
+        "in the revised draft.",
     )
 
     args = parser.parse_args(argv)
@@ -611,6 +726,19 @@ def main(argv: list[str] | None = None) -> int:
             args.output,
             args.as_json,
             args.report_md,
+        )
+    if args.command == "fix":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_fix(
+            args.file,
+            args.output,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+            rules,
+            args.fail_on,
         )
     return 0
 
