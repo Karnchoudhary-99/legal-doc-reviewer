@@ -27,6 +27,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .contract_type import ContractType, detect_contract_type
 from .definitions import (
     DefinedTermsReport,
     check_defined_terms,
@@ -67,6 +68,9 @@ class FullReview:
     source: str
     review: DocumentReview
     summary: ContractSummary
+    contract_type: ContractType = field(
+        default_factory=lambda: ContractType("unknown", "Unknown", "none")
+    )
     obligations: tuple[Obligation, ...] = ()
     defined_terms: DefinedTermsReport = field(default_factory=DefinedTermsReport)
     xrefs: CrossRefsReport = field(default_factory=CrossRefsReport)
@@ -104,16 +108,21 @@ class FullReview:
 
 
 def run_full_review(
-    text: str, source: str | Path = "", rules: list | None = None
+    text: str,
+    source: str | Path = "",
+    rules: list | None = None,
+    contract_type: ContractType | None = None,
 ) -> FullReview:
     """Run every check over *text* and return the combined result.
 
     Each section is computed by the module that owns it, over the same
     text, so the full review can never disagree with the individual
-    subcommands run on the same file.
+    subcommands run on the same file. *contract_type* overrides
+    detection (the caller knows better than the heuristic).
     """
+    detected = contract_type or detect_contract_type(text)
     review = review_document(text, rules=rules)
-    summary = summarize_document(text, rules=rules)
+    summary = summarize_document(text, rules=rules, contract_type=detected)
     obligations = tuple(extract_obligations(text))
     defined_terms = check_defined_terms(text)
     xrefs = check_cross_references(text)
@@ -122,6 +131,7 @@ def run_full_review(
         source=str(source),
         review=review,
         summary=summary,
+        contract_type=detected,
         obligations=obligations,
         defined_terms=defined_terms,
         xrefs=xrefs,
@@ -141,6 +151,12 @@ def full_review_to_dict(review: FullReview) -> dict:
         "verdict": review.verdict,
         "open_issues": review.open_issues,
         "disclaimer": _DISCLAIMER,
+        "contract_type": {
+            "type": review.contract_type.type,
+            "label": review.contract_type.label,
+            "confidence": review.contract_type.confidence,
+            "signals": list(review.contract_type.signals),
+        },
         "risk": review_to_dict(review.review, review.source),
         "summary": json.loads(render_summary_json(review.summary)),
         "obligations": obligations_to_dict(
@@ -173,6 +189,14 @@ def render_full_review_html(review: FullReview) -> str:
     """
     name = _esc(Path(review.source).name) if review.source else "contract"
     summary = review.summary
+    if review.contract_type.known:
+        type_row = (
+            f"<tr><td>Contract type</td><td>"
+            f"{_esc(review.contract_type.label)} "
+            f"({review.contract_type.confidence} confidence)</td></tr>"
+        )
+    else:
+        type_row = "<tr><td>Contract type</td><td>Unknown</td></tr>"
     parts: list[str] = [
         "<!DOCTYPE html>",
         "<html lang=\"en\"><head><meta charset=\"utf-8\">",
@@ -188,6 +212,7 @@ def render_full_review_html(review: FullReview) -> str:
         "<h2>At a glance</h2><table>"
         "<tr><th>Field</th><th>Value</th></tr>"
         f"<tr><td>Parties</td><td>{_esc(', '.join(summary.parties) if summary.parties else 'Not stated')}</td></tr>"
+        + type_row +
         f"<tr><td>Effective date</td><td>{_esc(_value(summary.effective_date))}</td></tr>"
         f"<tr><td>Term</td><td>{_esc(_value(summary.term))}</td></tr>"
         f"<tr><td>Payment terms</td><td>{_esc(_value(summary.payment_terms))}</td></tr>"
@@ -543,6 +568,10 @@ def render_full_review_markdown(review: FullReview) -> str:
         "## At a glance",
         "",
         f"- **Parties:** {', '.join(summary.parties) if summary.parties else 'Not stated'}",
+        f"- **Contract type:** {review.contract_type.label}"
+        f" ({review.contract_type.confidence} confidence)"
+        if review.contract_type.known
+        else "- **Contract type:** Unknown",
         f"- **Effective date:** {_value(summary.effective_date)}",
         f"- **Term:** {_value(summary.term)}",
         f"- **Payment terms:** {_value(summary.payment_terms)}",

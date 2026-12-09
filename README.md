@@ -398,3 +398,11 @@ Pace-rule window work, beyond the roadmap:
   nothing, so silence never looks like a check that did not run. The
   generated example is `examples/sample-full-review.md` (the sample
   contract: verdict "Review before signing", 3 open issues).
+- **Contract-type detection** — the summary and the full review name
+  the kind of contract up front (NDA, Master Services Agreement,
+  Services Agreement, Employment, Lease, SaaS Subscription). The
+  title is decisive when it names the type; otherwise body signals
+  are scored and a type wins only above a threshold, so a sparse or
+  unfamiliar document is reported as "Unknown" instead of guessed.
+  `--contract-type` on `summarize` and `full-review` states the type
+  explicitly when the user knows better than the heuristic.

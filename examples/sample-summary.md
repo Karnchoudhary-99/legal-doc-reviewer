@@ -3,6 +3,7 @@
 ## At a glance
 
 - **Parties:** Acme Corp, Beta Ltd
+- **Contract type:** Master Services Agreement (high confidence)
 - **Effective date:** Not stated
 - **Term:** Not stated
 - **Payment terms:** Acme shall pay all undisputed invoices within 30 days of receipt.
