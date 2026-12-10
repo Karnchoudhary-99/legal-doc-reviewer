@@ -90,6 +90,11 @@ from .summary import (
     render_summary_markdown,
     summarize_document,
 )
+from .termination import (
+    check_termination,
+    render_termination_json,
+    render_termination_markdown,
+)
 from .xrefs import (
     check_cross_references,
     render_xrefs_json,
@@ -615,6 +620,37 @@ def _cmd_payment(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_payment_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_termination(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_termination(text)
+
+    if as_json:
+        print(render_termination_json(report))
+    else:
+        print(render_termination_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_termination_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_termination_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1320,6 +1356,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the payment report as JSON to PATH.",
     )
 
+    termination_cmd = sub.add_parser(
+        "termination",
+        help="Check a contract's termination terms: termination for "
+        "convenience, termination for cause, the cure period, and "
+        "immediate termination.",
+    )
+    termination_cmd.add_argument("file", type=Path, help="Contract file.")
+    termination_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the termination report as JSON instead of text.",
+    )
+    termination_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the termination report as Markdown to PATH.",
+    )
+    termination_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the termination report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1582,6 +1638,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_payment(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "termination":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_termination(
             args.file,
             args.as_json,
             args.report_md,
