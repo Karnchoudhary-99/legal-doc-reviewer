@@ -115,6 +115,18 @@ Confidentiality: **No confidentiality clause**
 
 No confidentiality clause found — the contract leaves confidentiality to a separate NDA.
 
+## Payment terms
+
+Payment terms: **Payment clause present**
+
+- **Payment term:** 30 days
+- **Late-payment interest:** 1.5%
+- **Invoicing terms:** Yes
+- **Acceptance-gated:** No
+- **Currency:** Not stated
+
+No payment issues — nothing here traps the reader.
+
 ## Personal data
 
 No personal data found in the contract text.

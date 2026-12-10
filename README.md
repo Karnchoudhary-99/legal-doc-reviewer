@@ -38,6 +38,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Assignment check (`assignment`): freely permitted, consent required, or prohibited — who may assign, whether consent must be reasonable, affiliate carve-outs, change of control treated as an assignment
 - [x] Force majeure check (`force-majeure`): which events count, the duty to give notice, the exit if the event drags on, the duty to mitigate — a clause covering only one event category, with no notice, no way out, or no mitigation duty is an open issue
 - [x] Confidentiality check (`confidentiality`): mutual or one-way, the survival period, the carve-outs, the duty to return or destroy — a clause with no carve-outs, no survival after termination, or no return-or-destroy duty is an open issue
+- [x] Payment terms check (`payment`): the due period, late-payment interest, invoicing terms, acceptance gating — a term over 60 days, no invoicing terms, or acceptance-gated payment with no deemed-acceptance deadline is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -64,6 +65,7 @@ legal-doc-reviewer renewal contract.txt --report-md renewal.md
 legal-doc-reviewer assignment contract.txt --report-md assignment.md
 legal-doc-reviewer force-majeure contract.txt --report-md force-majeure.md
 legal-doc-reviewer confidentiality contract.txt --report-md confidentiality.md
+legal-doc-reviewer payment contract.txt --report-md payment.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -627,14 +629,25 @@ Pace-rule window work, beyond the roadmap:
   passing mention of confidentiality in an unrelated clause does
   not count as a confidentiality clause, and a contract with no
   confidentiality clause says so instead of guessing.
+- **Payment terms** — the due period in days, the late-payment
+  interest rate as written, whether the clause says how the fees
+  are invoiced, whether payment waits on acceptance and whether a
+  deemed-acceptance deadline stops the customer stalling it, and
+  the currency. Flagged as open issues: a term over 60 days, no
+  invoicing terms, and acceptance-gated payment with no
+  deemed-acceptance deadline. Late interest is reported, not
+  assumed — a contract that says nothing about it is not flagged
+  for it. Guards: a passing mention of payment in an unrelated
+  clause does not count as a payment clause, and a contract with
+  no payment clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
