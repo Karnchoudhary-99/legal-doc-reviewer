@@ -56,6 +56,11 @@ from .full_review import (
 )
 from .ical import render_calendar
 from .ingest import UnsupportedFormatError, load_text
+from .liability import (
+    check_liability,
+    render_liability_json,
+    render_liability_markdown,
+)
 from .missing import (
     check_missing_clauses,
     render_missing_json,
@@ -651,6 +656,37 @@ def _cmd_termination(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_termination_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_liability(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_liability(text)
+
+    if as_json:
+        print(render_liability_json(report))
+    else:
+        print(render_liability_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_liability_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_liability_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1376,6 +1412,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the termination report as JSON to PATH.",
     )
 
+    liability_cmd = sub.add_parser(
+        "liability",
+        help="Check a contract's liability terms: the cap, whether "
+        "consequential damages are waived, and whether the cap binds "
+        "one side only.",
+    )
+    liability_cmd.add_argument("file", type=Path, help="Contract file.")
+    liability_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the liability report as JSON instead of text.",
+    )
+    liability_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the liability report as Markdown to PATH.",
+    )
+    liability_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the liability report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1648,6 +1704,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_termination(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "liability":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_liability(
             args.file,
             args.as_json,
             args.report_md,
