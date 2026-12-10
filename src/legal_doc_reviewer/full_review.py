@@ -18,7 +18,7 @@ cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
-termination trap, no liability trap, and no PII
+termination trap, no liability trap, no disputes trap, and no PII
 left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
@@ -53,6 +53,11 @@ from .definitions import (
     DefinedTermsReport,
     check_defined_terms,
     render_definitions_json,
+)
+from .disputes import (
+    DisputesReport,
+    check_disputes,
+    disputes_to_dict,
 )
 from .force_majeure import (
     ForceMajeureReport,
@@ -150,6 +155,7 @@ class FullReview:
         default_factory=TerminationReport
     )
     liability: LiabilityReport = field(default_factory=LiabilityReport)
+    disputes: DisputesReport = field(default_factory=DisputesReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -163,9 +169,9 @@ class FullReview:
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
-        and PII left in the text. Low-severity findings are noted
-        in the report but do not count as open issues — they are
-        polish, not blockers.
+        disputes traps, and PII left in the text. Low-severity
+        findings are noted in the report but do not count as open
+        issues — they are polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -185,6 +191,7 @@ class FullReview:
             + len(self.payment.issues)
             + len(self.termination.issues)
             + len(self.liability.issues)
+            + len(self.disputes.issues)
             + len(self.pii)
         )
 
@@ -227,6 +234,7 @@ def run_full_review(
     payment = check_payment(text)
     termination = check_termination(text)
     liability = check_liability(text)
+    disputes = check_disputes(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -246,6 +254,7 @@ def run_full_review(
         payment=payment,
         termination=termination,
         liability=liability,
+        disputes=disputes,
         pii=pii,
     )
 
@@ -287,6 +296,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "payment": payment_to_dict(review.payment),
         "termination": termination_to_dict(review.termination),
         "liability": liability_to_dict(review.liability),
+        "disputes": disputes_to_dict(review.disputes),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -921,6 +931,60 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No liability issues.</p>")
+    parts.append("<h2>Governing law and disputes</h2>")
+    disputes_labels = {
+        "present": "Disputes clause present",
+        "silent": "No disputes clause",
+    }
+    parts.append(
+        f"<p>Disputes: <strong>"
+        f"{_esc(disputes_labels.get(review.disputes.kind, review.disputes.kind))}"
+        f"</strong></p>"
+    )
+    if review.disputes.kind == "silent":
+        parts.append(
+            "<p>No disputes clause found — the contract leaves "
+            "disputes to the background law.</p>"
+        )
+    else:
+        mechanism = {
+            "arbitration": "Arbitration",
+            "mediation": "Mediation",
+            "litigation": "Litigation",
+            "unstated": "Not stated",
+        }.get(review.disputes.mechanism, review.disputes.mechanism)
+        rules = (
+            ", ".join(review.disputes.arbitration_rules)
+            if review.disputes.arbitration_rules
+            else "Not stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Governing law</td><td>"
+            f"{_esc(review.disputes.governing_law or 'Not stated')}</td></tr>"
+            f"<tr><td>Mechanism</td><td>{_esc(mechanism)}</td></tr>"
+            "<tr><td>Arbitration seat</td><td>"
+            f"{_esc(review.disputes.arbitration_seat or 'Not stated')}</td></tr>"
+            f"<tr><td>Arbitration rules</td><td>{_esc(rules)}</td></tr>"
+            "<tr><td>Jury trial waived</td><td>"
+            f"{'Yes' if review.disputes.jury_waiver else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.disputes.issues:
+            parts.append("<ul>")
+            for issue in review.disputes.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No disputes issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1013,6 +1077,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.liability.issues:
         items.append(
             f"[liability] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.disputes.issues:
+        items.append(
+            f"[disputes] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1637,6 +1706,60 @@ def _liability_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _disputes_section(review: FullReview) -> list[str]:
+    """The disputes check as a Markdown section."""
+    report = review.disputes
+    lines = ["## Governing law and disputes", ""]
+    kind_labels = {
+        "present": "Disputes clause present",
+        "silent": "No disputes clause",
+    }
+    lines.append(
+        f"Disputes: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No disputes clause found — the contract leaves "
+            "disputes to the background law."
+        )
+        lines.append("")
+        return lines
+    lines.append(f"- **Governing law:** {report.governing_law or 'Not stated'}")
+    mechanism = {
+        "arbitration": "Arbitration",
+        "mediation": "Mediation",
+        "litigation": "Litigation",
+        "unstated": "Not stated",
+    }.get(report.mechanism, report.mechanism)
+    lines.append(f"- **Mechanism:** {mechanism}")
+    lines.append(
+        f"- **Arbitration seat:** {report.arbitration_seat or 'Not stated'}"
+    )
+    rules = (
+        ", ".join(report.arbitration_rules)
+        if report.arbitration_rules
+        else "Not stated"
+    )
+    lines.append(f"- **Arbitration rules:** {rules}")
+    lines.append(
+        "- **Jury trial waived:** " + ("Yes" if report.jury_waiver else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No disputes issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1738,6 +1861,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_payment_section(review))
     lines.extend(_termination_section(review))
     lines.extend(_liability_section(review))
+    lines.extend(_disputes_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
