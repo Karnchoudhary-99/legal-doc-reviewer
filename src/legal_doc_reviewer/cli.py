@@ -55,6 +55,11 @@ from .pii import redact_text, render_pii_json, render_pii_markdown
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
+from .signatures import (
+    check_signatures,
+    render_signatures_json,
+    render_signatures_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -398,6 +403,38 @@ def _cmd_conflicts(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_conflicts_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_signatures(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    parties = tuple(summarize_document(text).parties)
+    report = check_signatures(text, parties=parties)
+
+    if as_json:
+        print(render_signatures_json(report))
+    else:
+        print(render_signatures_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_signatures_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_signatures_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -981,6 +1018,26 @@ def main(argv: list[str] | None = None) -> int:
         "(nda, msa, services, employment, lease, saas).",
     )
 
+    signatures_cmd = sub.add_parser(
+        "signatures",
+        help="Check a contract's execution section: which parties "
+        "have a signed signature block, and which are missing one "
+        "or left the block blank.",
+    )
+    signatures_cmd.add_argument("file", type=Path, help="Contract file.")
+    signatures_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the signatures report as JSON instead of text.",
+    )
+    signatures_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the signatures report as Markdown to PATH.",
+    )
+    signatures_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the signatures report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1187,6 +1244,16 @@ def main(argv: list[str] | None = None) -> int:
             args.report_md,
             args.report_json,
             _contract_type_override(args.contract_type),
+        )
+    if args.command == "signatures":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_signatures(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
         )
     if args.command == "full-review":
         if not args.file.is_file():
