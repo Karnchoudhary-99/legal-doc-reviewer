@@ -35,7 +35,8 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Missing-clause check (`missing-clauses`): clauses the contract's type normally carries but the text does not — governing law and IP in the sample MSA
 - [x] Signature check (`signatures`): which parties have a signed signature block, which left it blank — an unsigned draft reports no blocks, not missing parties
 - [x] Renewal check (`renewal`): automatic vs by-agreement renewal, initial and renewal terms, the opt-out notice window — a window under 30 days, no stated way to stop it, or a renewal longer than the initial term is an open issue
-- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, personal data
+- [x] Assignment check (`assignment`): freely permitted, consent required, or prohibited — who may assign, whether consent must be reasonable, affiliate carve-outs, change of control treated as an assignment
+- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
 
@@ -332,15 +333,43 @@ legal-doc-reviewer renewal contract.txt
 legal-doc-reviewer renewal contract.txt --json
 ```
 
+## Assignment
+
+`assignment <file>` checks the assignment terms — whether either
+party may assign the agreement freely, assignment needs the other
+party's consent, or assignment is prohibited outright. Four things
+are flagged as open issues in the full review: only one party may
+assign freely while the other may not (one-sided); consent is
+required but nothing says it must not be unreasonably withheld, so
+consent can be refused for any reason; assignment is prohibited
+with no carve-out for an affiliate or a successor in a sale; and a
+change of control counts as an assignment needing consent, so
+acquiring either party trips the clause. An assignment of
+intellectual property (\"Contractor hereby assigns all right, title
+and interest in the Work Product\") is about owning the deliverable,
+not the contract, and never counts as an assignment clause — nor
+does assigning tasks to a subcontractor. A contract with no
+assignment clause reports that instead of guessing. `--json` /
+`--report-md` / `--report-json` write the report; the generated
+example is `examples/sample-assignment.md` (consent required, no
+reasonableness qualifier).
+
+```bash
+legal-doc-reviewer assignment contract.txt
+legal-doc-reviewer assignment contract.txt --json
+```
+
 ## Full review
 
 `full-review <file>` runs every check in one pass — risk rules,
 executive summary, obligations, defined terms, cross-references,
-internal conflicts, missing clauses, signatures, renewal and personal data — and prints a single report
+internal conflicts, missing clauses, signatures, renewal, assignment
+and personal data — and prints a single report
 with a sign-off verdict: "Ready to sign" only when there are no
 high-severity findings, no dangling references, no undefined terms,
 no internal conflicts, no missing clauses, no party left unsigned
-once signing has started, no renewal trap and no personal data left in the text; a high
+once signing has started, no renewal trap, no assignment trap and no
+personal data left in the text; a high
 finding means "Do not sign yet", anything else open means "Review
 before signing". The before-signing checklist lists every open issue,
 worst first, and each section says explicitly when it found nothing,
@@ -560,12 +589,25 @@ Pace-rule window work, beyond the roadmap:
   are understood; a bare mention of renewal in an unrelated clause
   does not count as a renewal clause, and a contract with no renewal
   clause says so instead of guessing.
+- **Assignment / change of control** — whether the agreement may be
+  assigned freely, only with the other party's consent, or not at
+  all; who may assign freely (either party or one side only);
+  whether consent must not be unreasonably withheld; affiliate and
+  successor carve-outs; and a change of control that counts as an
+  assignment needing consent. Flagged as open issues: one-sided
+  free assignment, consent with no reasonableness qualifier, a
+  prohibition with no carve-out, and a change-of-control consent
+  trip. Guards: assigning intellectual property or delegating tasks
+  to a subcontractor is not assigning the contract, and a contract
+  with no assignment clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
-  internal conflicts, missing clauses, signatures, renewal, personal data) and ends with a verdict: "Ready to sign" only when
+  internal conflicts, missing clauses, signatures, renewal, assignment,
+  personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
-  party left unsigned once signing has started, no renewal trap and no personal data left in
+  party left unsigned once signing has started, no renewal trap, no
+  assignment trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
