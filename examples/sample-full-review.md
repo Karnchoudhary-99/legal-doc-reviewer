@@ -1,6 +1,6 @@
 # Full Review: sample_contract.txt
 
-Source: `sample_contract.txt`
+Source: `tests/fixtures/sample_contract.txt`
 
 **Verdict: Review before signing** — 5 open issue(s)
 
@@ -102,6 +102,12 @@ No renewal clause found — the contract does not renew.
 Assignment: **No assignment clause**
 
 No assignment clause found — the contract leaves assignment to the background law.
+
+## Force majeure
+
+Force majeure: **No force majeure clause**
+
+No force majeure clause found — the contract leaves force majeure to the background law.
 
 ## Personal data
 
