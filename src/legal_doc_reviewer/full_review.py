@@ -16,10 +16,10 @@ The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
-has started, and no PII left in the text. Anything else is "Review
-before signing" — or "Do not sign yet" when a high-severity finding
-is present. The verdict is a review aid, not legal advice; every
-report carries that disclaimer.
+has started, no auto-renewal trap, and no PII left in the text.
+Anything else is "Review before signing" — or "Do not sign yet"
+when a high-severity finding is present. The verdict is a review
+aid, not legal advice; every report carries that disclaimer.
 """
 
 from __future__ import annotations
@@ -48,6 +48,11 @@ from .missing import (
 )
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
+from .renewal import (
+    RenewalReport,
+    check_renewal,
+    renewal_to_dict,
+)
 from .report import HTML_STYLE, review_to_dict
 from .scoring import DocumentReview, review_document
 from .signatures import (
@@ -99,6 +104,7 @@ class FullReview:
         )
     )
     signatures: SignaturesReport = field(default_factory=SignaturesReport)
+    renewal: RenewalReport = field(default_factory=RenewalReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -109,9 +115,10 @@ class FullReview:
         capitalised terms used but never defined, definitions never
         used, attachments never referenced, internal conflicts,
         clauses missing for the contract type, parties without a
-        signed signature block once signing has started, and PII left
-        in the text. Low-severity findings are noted in the report but
-        do not count as open issues — they are polish, not blockers.
+        signed signature block once signing has started, renewal
+        traps, and PII left in the text. Low-severity findings are
+        noted in the report but do not count as open issues — they
+        are polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -124,6 +131,7 @@ class FullReview:
             + len(self.conflicts.conflicts)
             + len(self.missing.missing)
             + len(self.signatures.missing)
+            + len(self.renewal.issues)
             + len(self.pii)
         )
 
@@ -159,6 +167,7 @@ def run_full_review(
     conflicts = check_conflicts(text)
     missing = check_missing_clauses(text, contract_type=detected)
     signatures = check_signatures(text, parties=tuple(summary.parties))
+    renewal = check_renewal(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -171,6 +180,7 @@ def run_full_review(
         conflicts=conflicts,
         missing=missing,
         signatures=signatures,
+        renewal=renewal,
         pii=pii,
     )
 
@@ -205,6 +215,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "conflicts": conflicts_to_dict(review.conflicts),
         "missing_clauses": missing_to_dict(review.missing),
         "signatures": signatures_to_dict(review.signatures),
+        "renewal": renewal_to_dict(review.renewal),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -472,6 +483,50 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append(
                 "<p>Every party has a signed signature block.</p>"
             )
+    parts.append("<h2>Renewal</h2>")
+    renewal_labels = {
+        "auto": "Automatic renewal",
+        "manual": "Renewal by agreement",
+        "none": "No renewal",
+        "unclear": "Renewal clause unclear",
+    }
+    parts.append(
+        f"<p>Renewal: <strong>"
+        f"{_esc(renewal_labels.get(review.renewal.kind, review.renewal.kind))}"
+        f"</strong></p>"
+    )
+    if review.renewal.kind == "none" and not review.renewal.explicit_no_renewal:
+        parts.append("<p>No renewal clause found.</p>")
+    else:
+        notice = (
+            f"{review.renewal.notice_days} days"
+            if review.renewal.notice_days is not None
+            else "Not stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Initial term</td><td>"
+            f"{_esc(review.renewal.initial_term or 'Not stated')}</td></tr>"
+            f"<tr><td>Renewal term</td><td>"
+            f"{_esc(review.renewal.renewal_term or 'Not stated')}</td></tr>"
+            f"<tr><td>Opt-out notice window</td><td>{_esc(notice)}</td></tr>"
+            "</table>"
+        )
+        if review.renewal.issues:
+            parts.append("<ul>")
+            for issue in review.renewal.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No renewal issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -531,6 +586,11 @@ def _checklist(review: FullReview) -> list[str]:
         items.append(f"[missing] {item.label} clause is missing — {item.why}")
     for item in review.signatures.missing:
         items.append(f"[signature] {item.party} — {item.reason}")
+    for issue in review.renewal.issues:
+        items.append(
+            f"[renewal] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -798,6 +858,48 @@ def _signatures_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _renewal_section(review: FullReview) -> list[str]:
+    """The renewal check as a Markdown section."""
+    report = review.renewal
+    lines = ["## Renewal", ""]
+    kind_labels = {
+        "auto": "Automatic renewal",
+        "manual": "Renewal by agreement",
+        "none": "No renewal",
+        "unclear": "Renewal clause unclear",
+    }
+    lines.append(f"Renewal: **{kind_labels.get(report.kind, report.kind)}**")
+    lines.append("")
+    if report.kind == "none" and not report.explicit_no_renewal:
+        lines.append("No renewal clause found — the contract does not renew.")
+        lines.append("")
+        return lines
+    if report.explicit_no_renewal:
+        lines.append("The contract states it does not renew automatically.")
+        lines.append("")
+    lines.append(f"- **Initial term:** {report.initial_term or 'Not stated'}")
+    lines.append(f"- **Renewal term:** {report.renewal_term or 'Not stated'}")
+    notice = (
+        f"{report.notice_days} days"
+        if report.notice_days is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Opt-out notice window:** {notice}")
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No renewal issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -892,6 +994,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_conflicts_section(review))
     lines.extend(_missing_section(review))
     lines.extend(_signatures_section(review))
+    lines.extend(_renewal_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
