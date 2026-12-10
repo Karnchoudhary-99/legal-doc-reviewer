@@ -21,6 +21,21 @@ CLEAN = (
     "\n"
     "3. Term\n"
     "The initial term of this agreement is 2 years.\n"
+    "\n"
+    "4. Limitation of Liability\n"
+    "Each party's total liability shall not exceed the fees paid in the\n"
+    "twelve months before the claim.\n"
+    "\n"
+    "5. Termination\n"
+    "Either party may terminate for material breach on 30 days' written\n"
+    "notice.\n"
+    "\n"
+    "6. Governing Law\n"
+    "This agreement is governed by the laws of Delaware.\n"
+    "\n"
+    "7. Intellectual Property\n"
+    "Each party retains ownership of its pre-existing intellectual\n"
+    "property.\n"
 )
 
 RISKY = (
@@ -48,6 +63,12 @@ def test_sample_contract_aggregates_every_section():
     ]
     assert not full.xrefs.dangling
     assert not full.pii
+    # The sample MSA is missing the governing-law and IP clauses its
+    # type is expected to carry.
+    assert [m.key for m in full.missing.missing] == [
+        "governing_law",
+        "ip",
+    ]
 
 
 def test_clean_contract_is_ready_to_sign():

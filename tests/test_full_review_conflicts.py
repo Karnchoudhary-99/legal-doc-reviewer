@@ -87,13 +87,19 @@ def test_markdown_clean_contract_has_no_conflicts_section():
     assert "No internal conflicts found." in section
 
 
-def test_sample_contract_full_review_unchanged():
-    # The sample contract has no conflicts, so its verdict and counts
-    # must be exactly what they were before this section existed.
+def test_sample_contract_full_review_counts():
+    # The sample contract has no conflicts, so its conflict section
+    # is empty — but the missing-clause check adds two open issues
+    # (governing law, IP), so the counts are what they are after
+    # this section exists.
     full = _sample()
     assert full.conflicts.conflicts == ()
+    assert [m.key for m in full.missing.missing] == [
+        "governing_law",
+        "ip",
+    ]
     assert full.verdict == "Review before signing"
-    assert full.open_issues == 3
+    assert full.open_issues == 5
     md = render_full_review_markdown(full)
     assert "No internal conflicts found." in md
 

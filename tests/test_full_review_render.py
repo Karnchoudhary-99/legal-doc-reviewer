@@ -20,7 +20,7 @@ def test_json_has_every_section():
     text = (FIXTURES / "sample_contract.txt").read_text(encoding="utf-8")
     data = json.loads(render_full_review_json(run_full_review(text)))
     assert data["verdict"] == "Review before signing"
-    assert data["open_issues"] == 3
+    assert data["open_issues"] == 5
     assert data["risk"]["risk_score"] == 9
     assert data["summary"]["parties"] == ["Acme Corp", "Beta Ltd"]
     assert data["obligations"]["obligations"] == 2
@@ -43,6 +43,7 @@ def test_markdown_sample_contract_sections_in_order():
         "## Obligations",
         "## Defined terms",
         "## Cross-references",
+        "## Missing clauses",
         "## Personal data",
     ]
     positions = [md.index(section) for section in sections]

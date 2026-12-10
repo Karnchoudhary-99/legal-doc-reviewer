@@ -115,6 +115,7 @@ _EXPECTED: dict[str, tuple[Expectation, ...]] = {
                 r"statement of work",
                 r"scope of services",
                 r"services described",
+                r"provide the .*services",
             ),
         ),
         Expectation(
@@ -166,7 +167,7 @@ _EXPECTED: dict[str, tuple[Expectation, ...]] = {
             "Without it the agreement does not say what work is actually covered.",
             (
                 r"scope of services",
-                r"provide the services",
+                r"provide the .*services",
                 r"services described",
             ),
         ),

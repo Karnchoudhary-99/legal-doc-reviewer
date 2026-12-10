@@ -28,7 +28,7 @@ def test_full_review_json_output(capsys):
     assert main(["full-review", str(SAMPLE), "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["verdict"] == "Review before signing"
-    assert data["open_issues"] == 3
+    assert data["open_issues"] == 5
     assert data["risk"]["risk_score"] == 9
     assert data["summary"]["parties"] == ["Acme Corp", "Beta Ltd"]
 
@@ -61,7 +61,7 @@ def test_full_review_report_files(tmp_path):
         encoding="utf-8"
     )
     data = json.loads(report_json.read_text(encoding="utf-8"))
-    assert data["open_issues"] == 3
+    assert data["open_issues"] == 5
     html = report_html.read_text(encoding="utf-8")
     assert "<title>Full review: sample_contract.txt</title>" in html
     assert "Verdict: Review before signing" in html
