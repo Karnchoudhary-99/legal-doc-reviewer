@@ -17,7 +17,8 @@ sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
-majeure trap, no confidentiality trap, and no PII left in the text.
+majeure trap, no confidentiality trap, no payment trap, and no PII
+left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -64,6 +65,11 @@ from .missing import (
 )
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
+from .payment import (
+    PaymentReport,
+    check_payment,
+    payment_to_dict,
+)
 from .renewal import (
     RenewalReport,
     check_renewal,
@@ -128,6 +134,7 @@ class FullReview:
     confidentiality: ConfidentialityReport = field(
         default_factory=ConfidentialityReport
     )
+    payment: PaymentReport = field(default_factory=PaymentReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -140,9 +147,9 @@ class FullReview:
         clauses missing for the contract type, parties without a
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
-        traps, and PII left in the text. Low-severity findings are
-        noted in the report but do not count as open issues — they
-        are polish, not blockers.
+        traps, payment traps, and PII left in the text. Low-severity
+        findings are noted in the report but do not count as open
+        issues — they are polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -159,6 +166,7 @@ class FullReview:
             + len(self.assignment.issues)
             + len(self.force_majeure.issues)
             + len(self.confidentiality.issues)
+            + len(self.payment.issues)
             + len(self.pii)
         )
 
@@ -198,6 +206,7 @@ def run_full_review(
     assignment = check_assignment(text)
     force_majeure = check_force_majeure(text)
     confidentiality = check_confidentiality(text)
+    payment = check_payment(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -214,6 +223,7 @@ def run_full_review(
         assignment=assignment,
         force_majeure=force_majeure,
         confidentiality=confidentiality,
+        payment=payment,
         pii=pii,
     )
 
@@ -252,6 +262,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "assignment": assignment_to_dict(review.assignment),
         "force_majeure": force_majeure_to_dict(review.force_majeure),
         "confidentiality": confidentiality_to_dict(review.confidentiality),
+        "payment": payment_to_dict(review.payment),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -728,6 +739,60 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No confidentiality issues.</p>")
+    parts.append("<h2>Payment terms</h2>")
+    payment_labels = {
+        "present": "Payment clause present",
+        "silent": "No payment clause",
+    }
+    parts.append(
+        f"<p>Payment terms: <strong>"
+        f"{_esc(payment_labels.get(review.payment.kind, review.payment.kind))}"
+        f"</strong></p>"
+    )
+    if review.payment.kind == "silent":
+        parts.append(
+            "<p>No payment clause found — the contract states no "
+            "payment terms in the body under review.</p>"
+        )
+    else:
+        due = (
+            f"{review.payment.due_days} days"
+            if review.payment.due_days is not None
+            else "Not stated"
+        )
+        acceptance = (
+            f"Yes — deemed acceptance within "
+            f"{review.payment.acceptance_deadline_days} days"
+            if review.payment.acceptance_deadline_days is not None
+            else ("Yes" if review.payment.acceptance_gated else "No")
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Payment term</td><td>{_esc(due)}</td></tr>"
+            "<tr><td>Late-payment interest</td><td>"
+            f"{_esc(review.payment.late_interest_rate or 'Not stated')}</td></tr>"
+            "<tr><td>Invoicing terms</td><td>"
+            f"{'Yes' if review.payment.invoicing else 'No'}</td></tr>"
+            f"<tr><td>Acceptance-gated</td><td>{_esc(acceptance)}</td></tr>"
+            "<tr><td>Currency</td><td>"
+            f"{_esc(review.payment.currency or 'Not stated')}</td></tr>"
+            "</table>"
+        )
+        if review.payment.issues:
+            parts.append("<ul>")
+            for issue in review.payment.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No payment issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -805,6 +870,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.confidentiality.issues:
         items.append(
             f"[confidentiality] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.payment.issues:
+        items.append(
+            f"[payment] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1274,6 +1344,55 @@ def _confidentiality_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _payment_section(review: FullReview) -> list[str]:
+    """The payment terms check as a Markdown section."""
+    report = review.payment
+    lines = ["## Payment terms", ""]
+    kind_labels = {
+        "present": "Payment clause present",
+        "silent": "No payment clause",
+    }
+    lines.append(
+        f"Payment terms: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No payment clause found — the contract states no "
+            "payment terms in the body under review."
+        )
+        lines.append("")
+        return lines
+    due = (
+        f"{report.due_days} days" if report.due_days is not None else "Not stated"
+    )
+    lines.append(f"- **Payment term:** {due}")
+    lines.append(
+        f"- **Late-payment interest:** {report.late_interest_rate or 'Not stated'}"
+    )
+    lines.append("- **Invoicing terms:** " + ("Yes" if report.invoicing else "No"))
+    acceptance = (
+        f"Yes — deemed acceptance within {report.acceptance_deadline_days} days"
+        if report.acceptance_deadline_days is not None
+        else ("Yes" if report.acceptance_gated else "No")
+    )
+    lines.append(f"- **Acceptance-gated:** {acceptance}")
+    lines.append(f"- **Currency:** {report.currency or 'Not stated'}")
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No payment issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1372,6 +1491,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_assignment_section(review))
     lines.extend(_force_majeure_section(review))
     lines.extend(_confidentiality_section(review))
+    lines.extend(_payment_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

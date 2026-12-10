@@ -66,6 +66,11 @@ from .obligations import (
     render_obligations_json,
     render_obligations_markdown,
 )
+from .payment import (
+    check_payment,
+    render_payment_json,
+    render_payment_markdown,
+)
 from .pii import redact_text, render_pii_json, render_pii_markdown
 from .renewal import (
     check_renewal,
@@ -579,6 +584,37 @@ def _cmd_confidentiality(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_confidentiality_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_payment(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_payment(text)
+
+    if as_json:
+        print(render_payment_json(report))
+    else:
+        print(render_payment_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_payment_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_payment_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1264,6 +1300,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the confidentiality report as JSON to PATH.",
     )
 
+    payment_cmd = sub.add_parser(
+        "payment",
+        help="Check a contract's payment terms: the due period, "
+        "late-payment interest, invoicing terms, and whether "
+        "payment waits on acceptance.",
+    )
+    payment_cmd.add_argument("file", type=Path, help="Contract file.")
+    payment_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the payment report as JSON instead of text.",
+    )
+    payment_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the payment report as Markdown to PATH.",
+    )
+    payment_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the payment report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1516,6 +1572,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_confidentiality(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "payment":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_payment(
             args.file,
             args.as_json,
             args.report_md,
