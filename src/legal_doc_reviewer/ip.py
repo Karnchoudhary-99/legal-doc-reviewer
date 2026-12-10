@@ -107,14 +107,26 @@ def _parse_ownership(text: str) -> str:
     if re.search(r"works? made for hire", lowered):
         return "client"
     if re.search(
-        r"provider retains all right, title and interest",
+        r"client retains all right, title and interest",
+        lowered,
+    ):
+        return "client"
+    if re.search(
+        r"retains all right, title and interest",
         lowered,
     ):
         return "provider"
     if re.search(
         r"all (?:right, title and interest in )?(?:intellectual property in )?"
         r"(?:the )?(?:work product|deliverables)[^.;]{0,80}"
-        r"(?:remains?|shall remain) (?:the )?(?:sole )?property of (?:the )?provider",
+        r"(?:remains?|shall remain) (?:the )?(?:sole )?property of (?:the )?client",
+        lowered,
+    ):
+        return "client"
+    if re.search(
+        r"all (?:right, title and interest in )?(?:intellectual property in )?"
+        r"(?:the )?(?:work product|deliverables)[^.;]{0,80}"
+        r"(?:remains?|shall remain) (?:the )?(?:sole )?property of",
         lowered,
     ):
         return "provider"
@@ -138,16 +150,16 @@ def _parse_licence(text: str) -> str:
     lowered = text.lower()
     if not any(re.search(p, lowered) for p in _LICENCE_PATTERNS):
         return "none"
-    if re.search(r"non-exclusive licen[cs]e", lowered):
+    if re.search(r"non-exclusive[^.;]{0,40}licen[cs]e", lowered):
         return "non-exclusive"
-    if re.search(r"exclusive licen[cs]e", lowered):
+    if re.search(r"exclusive[^.;]{0,40}licen[cs]e", lowered):
         return "exclusive"
     return "granted"
 
 
 def _licence_perpetual(text: str) -> bool:
     """Whether the licence is perpetual."""
-    return bool(re.search(r"perpetual licen[cs]e", text.lower()))
+    return bool(re.search(r"perpetual[^.;]{0,40}licen[cs]e", text.lower()))
 
 
 def _licence_sublicensable(text: str) -> bool:
@@ -303,9 +315,21 @@ def check_ip(text: str) -> IpReport:
         licence = "not_applicable"
     else:
         licence = _parse_licence(joined)
-    perpetual = _licence_perpetual(joined) if licence != "none" else False
-    sublicensable = _licence_sublicensable(joined) if licence != "none" else False
-    modify = _licence_modify(joined) if licence != "none" else False
+    perpetual = (
+        _licence_perpetual(joined)
+        if licence not in ("none", "not_applicable")
+        else False
+    )
+    sublicensable = (
+        _licence_sublicensable(joined)
+        if licence not in ("none", "not_applicable")
+        else False
+    )
+    modify = (
+        _licence_modify(joined)
+        if licence not in ("none", "not_applicable")
+        else False
+    )
     survives = _licence_survives(joined)
     term_limited = _licence_term_limited(joined)
     carveout = _background_ip_carveout(joined)
