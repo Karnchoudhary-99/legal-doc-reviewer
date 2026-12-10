@@ -38,6 +38,11 @@ from .definitions import (
     render_definitions_markdown,
 )
 from .diff import diff_documents, render_diff_json, render_diff_markdown
+from .disputes import (
+    check_disputes,
+    render_disputes_json,
+    render_disputes_markdown,
+)
 from .fixes import (
     apply_fixes,
     render_fix_json,
@@ -687,6 +692,37 @@ def _cmd_liability(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_liability_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_disputes(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_disputes(text)
+
+    if as_json:
+        print(render_disputes_json(report))
+    else:
+        print(render_disputes_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_disputes_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_disputes_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1432,6 +1468,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the liability report as JSON to PATH.",
     )
 
+    disputes_cmd = sub.add_parser(
+        "disputes",
+        help="Check a contract's governing law and dispute terms: "
+        "the governing law, the mechanism, the arbitration seat and "
+        "rules, and any jury waiver.",
+    )
+    disputes_cmd.add_argument("file", type=Path, help="Contract file.")
+    disputes_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the disputes report as JSON instead of text.",
+    )
+    disputes_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the disputes report as Markdown to PATH.",
+    )
+    disputes_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the disputes report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1714,6 +1770,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_liability(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "disputes":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_disputes(
             args.file,
             args.as_json,
             args.report_md,
