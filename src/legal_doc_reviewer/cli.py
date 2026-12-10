@@ -38,6 +38,11 @@ from .fixes import (
     render_fix_json,
     render_fix_markdown,
 )
+from .force_majeure import (
+    check_force_majeure,
+    render_force_majeure_json,
+    render_force_majeure_markdown,
+)
 from .full_review import (
     render_full_review_html,
     render_full_review_json,
@@ -507,6 +512,37 @@ def _cmd_renewal(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_renewal_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_force_majeure(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_force_majeure(text)
+
+    if as_json:
+        print(render_force_majeure_json(report))
+    else:
+        print(render_force_majeure_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_force_majeure_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_force_majeure_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1152,6 +1188,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the assignment report as JSON to PATH.",
     )
 
+    force_majeure_cmd = sub.add_parser(
+        "force-majeure",
+        help="Check a contract's force majeure terms: which events "
+        "count, the duty to give notice, the exit if the event "
+        "drags on, and the duty to mitigate.",
+    )
+    force_majeure_cmd.add_argument("file", type=Path, help="Contract file.")
+    force_majeure_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the force majeure report as JSON instead of text.",
+    )
+    force_majeure_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the force majeure report as Markdown to PATH.",
+    )
+    force_majeure_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the force majeure report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1384,6 +1440,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_assignment(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "force-majeure":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_force_majeure(
             args.file,
             args.as_json,
             args.report_md,
