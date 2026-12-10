@@ -33,6 +33,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Cross-reference check (`xrefs`): section/clause/article references that resolve or dangle, external exhibit/schedule references, attached-but-unreferenced exhibits
 - [x] Internal conflict check (`conflicts`): two clauses stating different values for the same thing — termination notice, renewal notice, liability cap, governing law, payment terms
 - [x] Missing-clause check (`missing-clauses`): clauses the contract's type normally carries but the text does not — governing law and IP in the sample MSA
+- [x] Signature check (`signatures`): which parties have a signed signature block, which left it blank — an unsigned draft reports no blocks, not missing parties
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -54,6 +55,7 @@ legal-doc-reviewer defined-terms contract.txt --report-md defined-terms.md
 legal-doc-reviewer xrefs contract.txt --report-md xrefs.md
 legal-doc-reviewer conflicts tests/fixtures/conflicts/sample-conflict-contract.txt --report-md conflicts.md
 legal-doc-reviewer missing-clauses contract.txt --report-md missing-clauses.md
+legal-doc-reviewer signatures contract.txt --report-md signatures.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -276,14 +278,41 @@ legal-doc-reviewer missing-clauses contract.txt
 legal-doc-reviewer missing-clauses contract.txt --json
 ```
 
+## Signatures
+
+`signatures <file>` checks the execution section — the part after
+"IN WITNESS WHEREOF", or the signature blocks at the end of the
+document when there is no witness line — and reports which parties
+have a signed block and which do not. A block counts as signed when
+its signature line carries a name (`By: /s/ Alice Chen`,
+`Signature: Alice Chen`); a block whose signature line is blank
+(`By: ______`) is unsigned even when the Name: line is filled in —
+a name is not a signature. A contract with no signature block at
+all is an unsigned draft, the normal state of a document under
+review, so the check reports that it found no blocks instead of
+flagging every party as missing. Once at least one block exists the
+document is in execution, and every party without a signed block is
+an open issue in the full review. A block that matches no party in
+the contract is reported as unmatched, not flagged — the check
+cannot know whether that signer was authorised. `--json` /
+`--report-md` / `--report-json` write the report; the generated
+example is `examples/sample-signatures.md` (the partial fixture:
+Acme signed, Beta's block left blank).
+
+```bash
+legal-doc-reviewer signatures contract.txt
+legal-doc-reviewer signatures contract.txt --json
+```
+
 ## Full review
 
 `full-review <file>` runs every check in one pass — risk rules,
 executive summary, obligations, defined terms, cross-references,
-internal conflicts, missing clauses and personal data — and prints a single report
+internal conflicts, missing clauses, signatures and personal data — and prints a single report
 with a sign-off verdict: "Ready to sign" only when there are no
 high-severity findings, no dangling references, no undefined terms,
-no internal conflicts, no missing clauses and no personal data left in the text; a high
+no internal conflicts, no missing clauses, no party left unsigned
+once signing has started and no personal data left in the text; a high
 finding means "Do not sign yet", anything else open means "Review
 before signing". The before-signing checklist lists every open issue,
 worst first, and each section says explicitly when it found nothing,
@@ -481,11 +510,24 @@ Pace-rule window work, beyond the roadmap:
   blocks "Ready to sign". When the type is unknown the check says
   so instead of guessing. A "Term" clause about duration never
   counts as a termination clause.
+- **Execution / signatures** — the part after "IN WITNESS WHEREOF"
+  (or the signature blocks at the end, when there is no witness
+  line): which parties have a signed block, which left it blank
+  ("By: ______" is unsigned even with a Name: line filled in), and
+  which have no block at all. A contract with no blocks is an
+  unsigned draft, not a defect — the check says so instead of
+  flagging every party. Once one party has signed, every party
+  without a signed block is an open issue in the full review.
+  Signer names and titles are not defined terms: the defined-terms
+  check cuts the text at the start of the execution section, so
+  "Alice Chen" and "Chief Executive Officer" are never reported as
+  undefined terms.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
-  internal conflicts, missing clauses, personal data) and ends with a verdict: "Ready to sign" only when
+  internal conflicts, missing clauses, signatures, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
-  undefined terms, no internal conflicts, no missing clauses and no personal data left in
+  undefined terms, no internal conflicts, no missing clauses, no
+  party left unsigned once signing has started and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
