@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Term
+The initial term of this agreement is 12 months from the Effective Date.
+
+2. Assignment
+Neither party may assign this Agreement or any rights or obligations hereunder, except that either party may assign this Agreement to an affiliate or to a successor in connection with the sale of all or substantially all of its business.
