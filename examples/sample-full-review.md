@@ -150,6 +150,12 @@ Liability: **Liability capped**
 
 No liability issues — nothing here traps the reader.
 
+## Governing law and disputes
+
+Disputes: **No disputes clause**
+
+No disputes clause found — the contract leaves disputes to the background law.
+
 ## Personal data
 
 No personal data found in the contract text.
