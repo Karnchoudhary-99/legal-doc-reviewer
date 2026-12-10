@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Governing Law and Disputes
+Any dispute arising out of this agreement shall be resolved by binding arbitration in accordance with the ICC Rules. Notices under this agreement shall be sent to the London office. This agreement is governed by the laws of Delaware.
