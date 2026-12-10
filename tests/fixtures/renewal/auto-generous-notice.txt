@@ -1,0 +1,11 @@
+SERVICES AGREEMENT
+
+This Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Term
+The initial term of this agreement is 12 months from the Effective Date.
+
+2. Renewal
+This agreement shall automatically renew for successive one-year terms
+unless either party gives written notice at least ninety (90) days
+prior to the end of the then-current term.
