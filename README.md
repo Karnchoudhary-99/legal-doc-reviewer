@@ -42,6 +42,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Termination check (`termination`): termination for convenience, termination for cause, the cure period, immediate termination — one-sided convenience, a cure period under 30 days, or immediate termination with no cure is an open issue
 - [x] Liability cap check (`liability`): the cap in months of fees, the consequential-damages waiver, one-sidedness — unlimited liability, a cap of one month's fees or less, or a one-sided cap is an open issue
 - [x] Governing law and disputes check (`disputes`): the governing law, the mechanism, the arbitration seat and rules, any jury waiver — arbitration with no seat or no rules, a jury waiver, or a disputes clause with no governing law is an open issue
+- [x] Intellectual property check (`ip`): who owns the work product, the licence granted to the client, whether the provider's pre-existing IP is carved out — unclear ownership, the provider keeping the work product, no licence to use it, a licence with no right to modify, a licence that ends at termination, or an assignment with no background-IP carve-out is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -72,6 +73,7 @@ legal-doc-reviewer payment contract.txt --report-md payment.md
 legal-doc-reviewer termination contract.txt --report-md termination.md
 legal-doc-reviewer liability contract.txt --report-md liability.md
 legal-doc-reviewer disputes contract.txt --report-md disputes.md
+legal-doc-reviewer ip contract.txt --report-md ip.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -676,14 +678,32 @@ Pace-rule window work, beyond the roadmap:
   with no governing law. Guards: a passing mention of a dispute
   in an unrelated clause does not count as a disputes clause, and
   a contract with no disputes clause says so instead of guessing.
+- **Intellectual property** — who owns the work product (the
+  client, the provider, jointly, or unstated), the licence
+  granted to the client (exclusive, non-exclusive, or none —
+  and whether it is perpetual, sublicensable, and allows
+  modification), and whether the provider's pre-existing
+  intellectual property is carved out of any assignment.
+  Flagged as open issues: ownership never stated, the provider
+  keeping the deliverables the client paid to have built, the
+  provider keeping ownership and granting no licence at all, a
+  licence with no right to modify or adapt, a licence that ends
+  when the agreement ends, and an assignment to the client with
+  no carve-out for the provider's pre-existing tools, libraries
+  and know-how. Guards: a passing mention of intellectual
+  property in an unrelated clause does not count as an IP clause;
+  licence questions only matter when the provider keeps the
+  work — a client who owns the deliverables needs no permission
+  to use them; and a contract with no IP clause says so instead
+  of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
