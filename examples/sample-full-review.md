@@ -127,6 +127,18 @@ Payment terms: **Payment clause present**
 
 No payment issues — nothing here traps the reader.
 
+## Termination
+
+Termination: **Termination clause present**
+
+- **Termination for convenience:** Either party
+- **Convenience notice period:** 90 days
+- **Termination for cause:** No
+- **Cure period:** Not stated
+- **Immediate termination:** No
+
+No termination issues — nothing here traps the reader.
+
 ## Personal data
 
 No personal data found in the contract text.
