@@ -34,7 +34,8 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Internal conflict check (`conflicts`): two clauses stating different values for the same thing — termination notice, renewal notice, liability cap, governing law, payment terms
 - [x] Missing-clause check (`missing-clauses`): clauses the contract's type normally carries but the text does not — governing law and IP in the sample MSA
 - [x] Signature check (`signatures`): which parties have a signed signature block, which left it blank — an unsigned draft reports no blocks, not missing parties
-- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, personal data
+- [x] Renewal check (`renewal`): automatic vs by-agreement renewal, initial and renewal terms, the opt-out notice window — a window under 30 days, no stated way to stop it, or a renewal longer than the initial term is an open issue
+- [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
 
@@ -56,6 +57,7 @@ legal-doc-reviewer xrefs contract.txt --report-md xrefs.md
 legal-doc-reviewer conflicts tests/fixtures/conflicts/sample-conflict-contract.txt --report-md conflicts.md
 legal-doc-reviewer missing-clauses contract.txt --report-md missing-clauses.md
 legal-doc-reviewer signatures contract.txt --report-md signatures.md
+legal-doc-reviewer renewal contract.txt --report-md renewal.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -304,15 +306,41 @@ legal-doc-reviewer signatures contract.txt
 legal-doc-reviewer signatures contract.txt --json
 ```
 
+## Renewal
+
+`renewal <file>` checks the renewal terms — whether the contract
+renews automatically or only by fresh agreement, how long the
+initial term and each renewal term are, and how many days' notice
+the opt-out window gives. Three things are flagged as open issues
+in the full review: an auto-renewal with less than 30 days to opt
+out (easy to miss — 30 days is the floor a reviewer should ask
+for), an auto-renewal that never says how to stop it, and a
+renewal term longer than the initial term (the commitment grows on
+every renewal). An auto-renewal with no stated renewal length is
+flagged too. Number words are understood ("ninety (90) days",
+"one (1) year"), and durations are reported as written with the
+clause they came from. A contract with no renewal clause reports
+that instead of guessing, and a bare mention of renewal in an
+unrelated clause ("fees due on renewal survive termination") does
+not count as a renewal clause. `--json` / `--report-md` /
+`--report-json` write the report; the generated example is
+`examples/sample-renewal.md` (auto-renewal, 12-month initial term,
+successive one-year terms, only 10 days to opt out).
+
+```bash
+legal-doc-reviewer renewal contract.txt
+legal-doc-reviewer renewal contract.txt --json
+```
+
 ## Full review
 
 `full-review <file>` runs every check in one pass — risk rules,
 executive summary, obligations, defined terms, cross-references,
-internal conflicts, missing clauses, signatures and personal data — and prints a single report
+internal conflicts, missing clauses, signatures, renewal and personal data — and prints a single report
 with a sign-off verdict: "Ready to sign" only when there are no
 high-severity findings, no dangling references, no undefined terms,
 no internal conflicts, no missing clauses, no party left unsigned
-once signing has started and no personal data left in the text; a high
+once signing has started, no renewal trap and no personal data left in the text; a high
 finding means "Do not sign yet", anything else open means "Review
 before signing". The before-signing checklist lists every open issue,
 worst first, and each section says explicitly when it found nothing,
@@ -522,12 +550,22 @@ Pace-rule window work, beyond the roadmap:
   check cuts the text at the start of the execution section, so
   "Alice Chen" and "Chief Executive Officer" are never reported as
   undefined terms.
+- **Renewal / auto-renewal** — whether the contract renews
+  automatically or only by fresh agreement, the initial term and
+  each renewal term as written, and the opt-out notice window in
+  days. Flagged as open issues: a window under 30 days, an
+  auto-renewal with no stated way to stop it, a renewal term
+  longer than the initial term, and an auto-renewal with no stated
+  renewal length. Number words and hyphenated durations ("one-year")
+  are understood; a bare mention of renewal in an unrelated clause
+  does not count as a renewal clause, and a contract with no renewal
+  clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
-  internal conflicts, missing clauses, signatures, personal data) and ends with a verdict: "Ready to sign" only when
+  internal conflicts, missing clauses, signatures, renewal, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
-  party left unsigned once signing has started and no personal data left in
+  party left unsigned once signing has started, no renewal trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
