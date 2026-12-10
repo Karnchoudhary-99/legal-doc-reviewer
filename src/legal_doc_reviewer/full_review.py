@@ -16,7 +16,8 @@ The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
-has started, no auto-renewal trap, and no PII left in the text.
+has started, no auto-renewal trap, no assignment trap, and no PII
+left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -29,6 +30,11 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .assignment import (
+    AssignmentReport,
+    assignment_to_dict,
+    check_assignment,
+)
 from .conflicts import (
     CONCEPT_LABELS,
     ConflictsReport,
@@ -105,6 +111,7 @@ class FullReview:
     )
     signatures: SignaturesReport = field(default_factory=SignaturesReport)
     renewal: RenewalReport = field(default_factory=RenewalReport)
+    assignment: AssignmentReport = field(default_factory=AssignmentReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -116,7 +123,7 @@ class FullReview:
         used, attachments never referenced, internal conflicts,
         clauses missing for the contract type, parties without a
         signed signature block once signing has started, renewal
-        traps, and PII left in the text. Low-severity findings are
+        traps, assignment traps, and PII left in the text. Low-severity findings are
         noted in the report but do not count as open issues — they
         are polish, not blockers.
         """
@@ -132,6 +139,7 @@ class FullReview:
             + len(self.missing.missing)
             + len(self.signatures.missing)
             + len(self.renewal.issues)
+            + len(self.assignment.issues)
             + len(self.pii)
         )
 
@@ -168,6 +176,7 @@ def run_full_review(
     missing = check_missing_clauses(text, contract_type=detected)
     signatures = check_signatures(text, parties=tuple(summary.parties))
     renewal = check_renewal(text)
+    assignment = check_assignment(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -181,6 +190,7 @@ def run_full_review(
         missing=missing,
         signatures=signatures,
         renewal=renewal,
+        assignment=assignment,
         pii=pii,
     )
 
@@ -216,6 +226,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "missing_clauses": missing_to_dict(review.missing),
         "signatures": signatures_to_dict(review.signatures),
         "renewal": renewal_to_dict(review.renewal),
+        "assignment": assignment_to_dict(review.assignment),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -527,6 +538,61 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No renewal issues.</p>")
+    parts.append("<h2>Assignment</h2>")
+    assignment_labels = {
+        "free": "Assignment freely permitted",
+        "consent": "Assignment requires consent",
+        "prohibited": "Assignment prohibited",
+        "silent": "No assignment clause",
+        "unclear": "Assignment clause unclear",
+    }
+    parts.append(
+        f"<p>Assignment: <strong>"
+        f"{_esc(assignment_labels.get(review.assignment.kind, review.assignment.kind))}"
+        f"</strong></p>"
+    )
+    if review.assignment.kind == "silent":
+        parts.append(
+            "<p>No assignment clause found — the contract leaves "
+            "assignment to the background law.</p>"
+        )
+    else:
+        freely = review.assignment.freely_assignable_by
+        freely_label = {
+            "either": "Either party",
+            "one": "One party only",
+        }.get(freely, "Not stated")
+        if review.assignment.consent_reasonableness is None:
+            reasonable = "Not applicable"
+        elif review.assignment.consent_reasonableness:
+            reasonable = "Yes"
+        else:
+            reasonable = "No — not stated"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Freely assignable by</td><td>{_esc(freely_label)}</td></tr>"
+            f"<tr><td>Consent must be reasonable</td><td>{_esc(reasonable)}</td></tr>"
+            f"<tr><td>Affiliate / successor carve-out</td><td>"
+            f"{'Yes' if review.assignment.affiliate_carveout else 'No'}</td></tr>"
+            f"<tr><td>Change of control counts as assignment</td><td>"
+            f"{'Yes' if review.assignment.change_of_control else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.assignment.issues:
+            parts.append("<ul>")
+            for issue in review.assignment.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No assignment issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -589,6 +655,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.renewal.issues:
         items.append(
             f"[renewal] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.assignment.issues:
+        items.append(
+            f"[assignment] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -900,6 +971,63 @@ def _renewal_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _assignment_section(review: FullReview) -> list[str]:
+    """The assignment check as a Markdown section."""
+    report = review.assignment
+    lines = ["## Assignment", ""]
+    kind_labels = {
+        "free": "Assignment freely permitted",
+        "consent": "Assignment requires consent",
+        "prohibited": "Assignment prohibited",
+        "silent": "No assignment clause",
+        "unclear": "Assignment clause unclear",
+    }
+    lines.append(
+        f"Assignment: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No assignment clause found — the contract leaves "
+            "assignment to the background law."
+        )
+        lines.append("")
+        return lines
+    freely = report.freely_assignable_by
+    freely_label = {"either": "Either party", "one": "One party only"}.get(
+        freely, "Not stated"
+    )
+    lines.append(f"- **Freely assignable by:** {freely_label}")
+    if report.consent_reasonableness is None:
+        lines.append("- **Consent must be reasonable:** Not applicable")
+    else:
+        lines.append(
+            "- **Consent must be reasonable:** "
+            + ("Yes" if report.consent_reasonableness else "No — not stated")
+        )
+    lines.append(
+        "- **Affiliate / successor carve-out:** "
+        + ("Yes" if report.affiliate_carveout else "No")
+    )
+    lines.append(
+        "- **Change of control counts as assignment:** "
+        + ("Yes" if report.change_of_control else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No assignment issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -995,6 +1123,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_missing_section(review))
     lines.extend(_signatures_section(review))
     lines.extend(_renewal_section(review))
+    lines.extend(_assignment_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
