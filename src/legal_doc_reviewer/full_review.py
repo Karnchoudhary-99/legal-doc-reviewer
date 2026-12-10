@@ -18,7 +18,7 @@ cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
-termination trap, and no PII
+termination trap, no liability trap, and no PII
 left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
@@ -58,6 +58,11 @@ from .force_majeure import (
     ForceMajeureReport,
     check_force_majeure,
     force_majeure_to_dict,
+)
+from .liability import (
+    LiabilityReport,
+    check_liability,
+    liability_to_dict,
 )
 from .missing import (
     MissingClausesReport,
@@ -144,6 +149,7 @@ class FullReview:
     termination: TerminationReport = field(
         default_factory=TerminationReport
     )
+    liability: LiabilityReport = field(default_factory=LiabilityReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -156,9 +162,10 @@ class FullReview:
         clauses missing for the contract type, parties without a
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
-        traps, payment traps, termination traps, and PII left in the
-        text. Low-severity findings are noted in the report but do
-        not count as open issues — they are polish, not blockers.
+        traps, payment traps, termination traps, liability traps,
+        and PII left in the text. Low-severity findings are noted
+        in the report but do not count as open issues — they are
+        polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -177,6 +184,7 @@ class FullReview:
             + len(self.confidentiality.issues)
             + len(self.payment.issues)
             + len(self.termination.issues)
+            + len(self.liability.issues)
             + len(self.pii)
         )
 
@@ -218,6 +226,7 @@ def run_full_review(
     confidentiality = check_confidentiality(text)
     payment = check_payment(text)
     termination = check_termination(text)
+    liability = check_liability(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -236,6 +245,7 @@ def run_full_review(
         confidentiality=confidentiality,
         payment=payment,
         termination=termination,
+        liability=liability,
         pii=pii,
     )
 
@@ -276,6 +286,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "confidentiality": confidentiality_to_dict(review.confidentiality),
         "payment": payment_to_dict(review.payment),
         "termination": termination_to_dict(review.termination),
+        "liability": liability_to_dict(review.liability),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -863,6 +874,53 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No termination issues.</p>")
+    parts.append("<h2>Liability</h2>")
+    liability_labels = {
+        "capped": "Liability capped",
+        "uncapped": "Liability uncapped",
+        "silent": "No liability clause",
+        "unclear": "Liability clause unclear",
+    }
+    parts.append(
+        f"<p>Liability: <strong>"
+        f"{_esc(liability_labels.get(review.liability.kind, review.liability.kind))}"
+        f"</strong></p>"
+    )
+    if review.liability.kind == "silent":
+        parts.append(
+            "<p>No liability clause found — the contract leaves "
+            "liability to the background law.</p>"
+        )
+    else:
+        cap = (
+            f"{review.liability.cap_months:g} months of fees"
+            if review.liability.cap_months is not None
+            else "Not stated in months"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Cap</td><td>{_esc(cap)}</td></tr>"
+            "<tr><td>Consequential damages waived</td><td>"
+            f"{'Yes' if review.liability.consequential_waiver else 'No'}</td></tr>"
+            "<tr><td>One-sided cap</td><td>"
+            f"{'Yes' if review.liability.one_sided else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.liability.issues:
+            parts.append("<ul>")
+            for issue in review.liability.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No liability issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -950,6 +1008,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.termination.issues:
         items.append(
             f"[termination] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.liability.issues:
+        items.append(
+            f"[liability] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1523,6 +1586,57 @@ def _termination_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _liability_section(review: FullReview) -> list[str]:
+    """The liability check as a Markdown section."""
+    report = review.liability
+    lines = ["## Liability", ""]
+    kind_labels = {
+        "capped": "Liability capped",
+        "uncapped": "Liability uncapped",
+        "silent": "No liability clause",
+        "unclear": "Liability clause unclear",
+    }
+    lines.append(
+        f"Liability: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No liability clause found — the contract leaves "
+            "liability to the background law."
+        )
+        lines.append("")
+        return lines
+    cap = (
+        f"{report.cap_months:g} months of fees"
+        if report.cap_months is not None
+        else "Not stated in months"
+    )
+    lines.append(f"- **Cap:** {cap}")
+    if report.cap_basis:
+        lines.append(f"- **Cap basis:** {report.cap_basis}")
+    lines.append(
+        "- **Consequential damages waived:** "
+        + ("Yes" if report.consequential_waiver else "No")
+    )
+    lines.append(
+        "- **One-sided cap:** " + ("Yes" if report.one_sided else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No liability issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1623,6 +1737,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_confidentiality_section(review))
     lines.extend(_payment_section(review))
     lines.extend(_termination_section(review))
+    lines.extend(_liability_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
