@@ -16,8 +16,8 @@ The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
-has started, no auto-renewal trap, no assignment trap, and no PII
-left in the text.
+has started, no auto-renewal trap, no assignment trap, no force
+majeure trap, and no PII left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -46,6 +46,11 @@ from .definitions import (
     DefinedTermsReport,
     check_defined_terms,
     render_definitions_json,
+)
+from .force_majeure import (
+    ForceMajeureReport,
+    check_force_majeure,
+    force_majeure_to_dict,
 )
 from .missing import (
     MissingClausesReport,
@@ -112,6 +117,9 @@ class FullReview:
     signatures: SignaturesReport = field(default_factory=SignaturesReport)
     renewal: RenewalReport = field(default_factory=RenewalReport)
     assignment: AssignmentReport = field(default_factory=AssignmentReport)
+    force_majeure: ForceMajeureReport = field(
+        default_factory=ForceMajeureReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -123,9 +131,10 @@ class FullReview:
         used, attachments never referenced, internal conflicts,
         clauses missing for the contract type, parties without a
         signed signature block once signing has started, renewal
-        traps, assignment traps, and PII left in the text. Low-severity findings are
-        noted in the report but do not count as open issues — they
-        are polish, not blockers.
+        traps, assignment traps, force majeure traps, and PII left
+        in the text. Low-severity findings are noted in the report
+        but do not count as open issues — they are polish, not
+        blockers.
         """
         counts = self.review.counts
         return (
@@ -140,6 +149,7 @@ class FullReview:
             + len(self.signatures.missing)
             + len(self.renewal.issues)
             + len(self.assignment.issues)
+            + len(self.force_majeure.issues)
             + len(self.pii)
         )
 
@@ -177,6 +187,7 @@ def run_full_review(
     signatures = check_signatures(text, parties=tuple(summary.parties))
     renewal = check_renewal(text)
     assignment = check_assignment(text)
+    force_majeure = check_force_majeure(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -191,6 +202,7 @@ def run_full_review(
         signatures=signatures,
         renewal=renewal,
         assignment=assignment,
+        force_majeure=force_majeure,
         pii=pii,
     )
 
@@ -227,6 +239,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "signatures": signatures_to_dict(review.signatures),
         "renewal": renewal_to_dict(review.renewal),
         "assignment": assignment_to_dict(review.assignment),
+        "force_majeure": force_majeure_to_dict(review.force_majeure),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -593,6 +606,65 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No assignment issues.</p>")
+    parts.append("<h2>Force majeure</h2>")
+    force_majeure_labels = {
+        "present": "Force majeure clause present",
+        "silent": "No force majeure clause",
+    }
+    parts.append(
+        f"<p>Force majeure: <strong>"
+        f"{_esc(force_majeure_labels.get(review.force_majeure.kind, review.force_majeure.kind))}"
+        f"</strong></p>"
+    )
+    if review.force_majeure.kind == "silent":
+        parts.append(
+            "<p>No force majeure clause found — the contract leaves "
+            "force majeure to the background law.</p>"
+        )
+    else:
+        events = (
+            ", ".join(review.force_majeure.events)
+            if review.force_majeure.events
+            else "None stated"
+        )
+        notice = (
+            f"{review.force_majeure.notice_days} days"
+            if review.force_majeure.notice_days is not None
+            else (
+                "Yes"
+                if review.force_majeure.notice_required
+                else "No"
+            )
+        )
+        threshold = (
+            f"after {review.force_majeure.termination_threshold_days} days"
+            if review.force_majeure.termination_threshold_days is not None
+            else ("Yes" if review.force_majeure.termination_right else "No")
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Events covered</td><td>{_esc(events)}</td></tr>"
+            f"<tr><td>Notice required</td><td>{_esc(notice)}</td></tr>"
+            f"<tr><td>Termination right</td><td>{_esc(threshold)}</td></tr>"
+            "<tr><td>Mitigation duty</td><td>"
+            f"{'Yes' if review.force_majeure.mitigation_duty else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.force_majeure.issues:
+            parts.append("<ul>")
+            for issue in review.force_majeure.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No force majeure issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -660,6 +732,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.assignment.issues:
         items.append(
             f"[assignment] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.force_majeure.issues:
+        items.append(
+            f"[force-majeure] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1028,6 +1105,57 @@ def _assignment_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _force_majeure_section(review: FullReview) -> list[str]:
+    """The force majeure check as a Markdown section."""
+    report = review.force_majeure
+    lines = ["## Force majeure", ""]
+    kind_labels = {
+        "present": "Force majeure clause present",
+        "silent": "No force majeure clause",
+    }
+    lines.append(
+        f"Force majeure: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No force majeure clause found — the contract leaves "
+            "force majeure to the background law."
+        )
+        lines.append("")
+        return lines
+    events = ", ".join(report.events) if report.events else "None stated"
+    lines.append(f"- **Events covered:** {events}")
+    notice = (
+        f"{report.notice_days} days"
+        if report.notice_days is not None
+        else ("Yes" if report.notice_required else "No")
+    )
+    lines.append(f"- **Notice required:** {notice}")
+    threshold = (
+        f"after {report.termination_threshold_days} days"
+        if report.termination_threshold_days is not None
+        else ("Yes" if report.termination_right else "No")
+    )
+    lines.append(f"- **Termination right:** {threshold}")
+    lines.append(
+        "- **Mitigation duty:** " + ("Yes" if report.mitigation_duty else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No force majeure issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1124,6 +1252,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_signatures_section(review))
     lines.extend(_renewal_section(review))
     lines.extend(_assignment_section(review))
+    lines.extend(_force_majeure_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
