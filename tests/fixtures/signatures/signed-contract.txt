@@ -1,0 +1,40 @@
+MASTER SERVICES AGREEMENT
+
+This Master Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Payment
+Acme shall pay all undisputed invoices within 30 days of receipt.
+
+3. Term
+The initial term of this agreement is 2 years.
+
+4. Limitation of Liability
+Each party's total liability shall not exceed the fees paid in the twelve months before the claim.
+
+5. Termination
+Either party may terminate for material breach on 30 days' written notice.
+
+6. Governing Law
+This agreement is governed by the laws of Delaware.
+
+7. Intellectual Property
+Each party retains ownership of its pre-existing intellectual property.
+
+IN WITNESS WHEREOF, the parties have executed this agreement as of 1 January 2027.
+
+ACME CORP
+
+By: /s/ Alice Chen
+Name: Alice Chen
+Title: Chief Executive Officer
+Date: 1 January 2027
+
+BETA LTD
+
+By: /s/ Bob Patel
+Name: Bob Patel
+Title: Director
+Date: 1 January 2027
