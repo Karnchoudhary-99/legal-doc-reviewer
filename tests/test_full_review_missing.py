@@ -62,8 +62,9 @@ def test_missing_clauses_block_ready_verdict():
         "written notice.\n"
         "\n"
         "5. Intellectual Property\n"
-        "Each party retains ownership of its pre-existing intellectual "
-        "property.\n"
+        "All right, title and interest in the work product shall vest\n"
+        "in the client on payment of the fees. Each party retains\n"
+        "ownership of its pre-existing intellectual property.\n"
     )
     full = run_full_review(text)
     assert [m.key for m in full.missing.missing] == ["governing_law"]
