@@ -156,6 +156,12 @@ Disputes: **No disputes clause**
 
 No disputes clause found — the contract leaves disputes to the background law.
 
+## Intellectual property
+
+Intellectual property: **No IP clause**
+
+No intellectual property clause found — the contract leaves IP to the background law.
+
 ## Personal data
 
 No personal data found in the contract text.

@@ -34,8 +34,9 @@ CLEAN = (
     "This agreement is governed by the laws of Delaware.\n"
     "\n"
     "7. Intellectual Property\n"
-    "Each party retains ownership of its pre-existing intellectual\n"
-    "property.\n"
+    "All right, title and interest in the work product shall vest in\n"
+    "the client on payment of the fees. Each party retains ownership\n"
+    "of its pre-existing intellectual property.\n"
 )
 
 RISKY = (

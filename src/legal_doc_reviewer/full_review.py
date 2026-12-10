@@ -18,8 +18,8 @@ cross-references, no undefined capitalised terms, no internal
 conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
-termination trap, no liability trap, no disputes trap, and no PII
-left in the text.
+termination trap, no liability trap, no disputes trap, no IP trap,
+and no PII left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -64,6 +64,7 @@ from .force_majeure import (
     check_force_majeure,
     force_majeure_to_dict,
 )
+from .ip import IpReport, check_ip, ip_to_dict
 from .liability import (
     LiabilityReport,
     check_liability,
@@ -156,6 +157,7 @@ class FullReview:
     )
     liability: LiabilityReport = field(default_factory=LiabilityReport)
     disputes: DisputesReport = field(default_factory=DisputesReport)
+    ip: IpReport = field(default_factory=IpReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -169,7 +171,7 @@ class FullReview:
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
-        disputes traps, and PII left in the text. Low-severity
+        disputes traps, IP traps, and PII left in the text. Low-severity
         findings are noted in the report but do not count as open
         issues — they are polish, not blockers.
         """
@@ -192,6 +194,7 @@ class FullReview:
             + len(self.termination.issues)
             + len(self.liability.issues)
             + len(self.disputes.issues)
+            + len(self.ip.issues)
             + len(self.pii)
         )
 
@@ -235,6 +238,7 @@ def run_full_review(
     termination = check_termination(text)
     liability = check_liability(text)
     disputes = check_disputes(text)
+    ip = check_ip(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -255,6 +259,7 @@ def run_full_review(
         termination=termination,
         liability=liability,
         disputes=disputes,
+        ip=ip,
         pii=pii,
     )
 
@@ -297,6 +302,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "termination": termination_to_dict(review.termination),
         "liability": liability_to_dict(review.liability),
         "disputes": disputes_to_dict(review.disputes),
+        "ip": ip_to_dict(review.ip),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -985,6 +991,59 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No disputes issues.</p>")
+    parts.append("<h2>Intellectual property</h2>")
+    ip_labels = {
+        "present": "IP clause present",
+        "silent": "No IP clause",
+    }
+    parts.append(
+        f"<p>Intellectual property: <strong>"
+        f"{_esc(ip_labels.get(review.ip.kind, review.ip.kind))}"
+        f"</strong></p>"
+    )
+    if review.ip.kind == "silent":
+        parts.append(
+            "<p>No intellectual property clause found — the "
+            "contract leaves IP to the background law.</p>"
+        )
+    else:
+        ownership = {
+            "client": "Client",
+            "provider": "Provider",
+            "joint": "Joint",
+            "unstated": "Not stated",
+        }.get(review.ip.ownership, review.ip.ownership)
+        licence = {
+            "exclusive": "Exclusive",
+            "non-exclusive": "Non-exclusive",
+            "granted": "Granted (exclusivity not stated)",
+            "none": "None granted",
+            "not_applicable": "Not applicable (client owns the work)",
+        }.get(review.ip.licence, review.ip.licence)
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Ownership of work product</td><td>"
+            f"{_esc(ownership)}</td></tr>"
+            f"<tr><td>Licence to client</td><td>{_esc(licence)}</td></tr>"
+            "<tr><td>Background IP carved out</td><td>"
+            f"{'Yes' if review.ip.background_ip_carveout else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.ip.issues:
+            parts.append("<ul>")
+            for issue in review.ip.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No intellectual property issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1082,6 +1141,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.disputes.issues:
         items.append(
             f"[disputes] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.ip.issues:
+        items.append(
+            f"[ip] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1760,6 +1824,74 @@ def _disputes_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _ip_section(review: FullReview) -> list[str]:
+    """The IP check as a Markdown section."""
+    report = review.ip
+    lines = ["## Intellectual property", ""]
+    kind_labels = {
+        "present": "IP clause present",
+        "silent": "No IP clause",
+    }
+    lines.append(
+        f"Intellectual property: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No intellectual property clause found — the contract "
+            "leaves IP to the background law."
+        )
+        lines.append("")
+        return lines
+    ownership = {
+        "client": "Client",
+        "provider": "Provider",
+        "joint": "Joint",
+        "unstated": "Not stated",
+    }.get(report.ownership, report.ownership)
+    lines.append(f"- **Ownership of work product:** {ownership}")
+    licence = {
+        "exclusive": "Exclusive",
+        "non-exclusive": "Non-exclusive",
+        "granted": "Granted (exclusivity not stated)",
+        "none": "None granted",
+        "not_applicable": "Not applicable (client owns the work)",
+    }.get(report.licence, report.licence)
+    lines.append(f"- **Licence to client:** {licence}")
+    if report.licence not in ("none", "not_applicable"):
+        lines.append(
+            "- **Licence perpetual:** "
+            + ("Yes" if report.licence_perpetual else "No")
+        )
+        lines.append(
+            "- **Licence sublicensable:** "
+            + ("Yes" if report.licence_sublicensable else "No")
+        )
+        lines.append(
+            "- **Licence allows modification:** "
+            + ("Yes" if report.licence_modify else "No")
+        )
+    lines.append(
+        "- **Background IP carved out:** "
+        + ("Yes" if report.background_ip_carveout else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No intellectual property issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1862,6 +1994,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_termination_section(review))
     lines.extend(_liability_section(review))
     lines.extend(_disputes_section(review))
+    lines.extend(_ip_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

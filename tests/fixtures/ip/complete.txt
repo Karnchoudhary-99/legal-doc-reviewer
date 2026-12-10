@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Intellectual Property
+All right, title and interest in the Work Product shall vest in the Client on payment of the fees. Beta's pre-existing materials and tools remain the sole property of Beta, and Beta grants the Client a perpetual licence to use them as incorporated in the Work Product.

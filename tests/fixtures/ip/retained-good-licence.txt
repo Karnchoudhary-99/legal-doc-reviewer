@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Intellectual Property
+Beta retains all right, title and interest in the Deliverables. Beta grants the Client an exclusive, perpetual, royalty-free licence, with the right to sublicense, to use, modify and adapt the Deliverables. The licence shall survive termination of this agreement.
