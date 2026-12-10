@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This Services Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Intellectual Property
+The Contractor hereby assigns all right, title and interest in the Work Product to the Company.
+
+2. Services
+The Provider may assign tasks to subcontractors as needed to deliver the Services.

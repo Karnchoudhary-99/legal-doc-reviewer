@@ -87,6 +87,22 @@ Expected clauses: **6** (4 present, 2 missing)
 - **Governing law** — Without it a dispute leaves the parties arguing about which state's law even applies.
 - **Intellectual property** — Without it nobody owns the work product — or both sides think they do.
 
+## Signatures
+
+No signature blocks found — the contract appears unsigned. That is the normal state of a draft under review, so no party is reported as missing a signature.
+
+## Renewal
+
+Renewal: **No renewal**
+
+No renewal clause found — the contract does not renew.
+
+## Assignment
+
+Assignment: **No assignment clause**
+
+No assignment clause found — the contract leaves assignment to the background law.
+
 ## Personal data
 
 No personal data found in the contract text.
