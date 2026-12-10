@@ -104,6 +104,16 @@ _EVENT_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+#: Human-readable labels for the event categories, used in issue
+#: messages.
+_EVENT_LABELS = {
+    "natural_disaster": "natural disasters",
+    "pandemic": "pandemics",
+    "war": "war",
+    "government_action": "government action",
+    "other": "other events (strikes, supplier failures, …)",
+}
+
 #: A definition covering fewer categories than this is too narrow
 #: to be relied on — a pandemic or a war should count.
 _MIN_EVENT_CATEGORIES = 2
@@ -298,7 +308,7 @@ def check_force_majeure(text: str) -> ForceMajeureReport:
     issues: list[ForceMajeureIssue] = []
     if len(events) < _MIN_EVENT_CATEGORIES:
         if events:
-            covered = ", ".join(events)
+            covered = ", ".join(_EVENT_LABELS[e] for e in events)
             detail = f" — it covers only {covered}"
         else:
             detail = " — it names no events at all"
