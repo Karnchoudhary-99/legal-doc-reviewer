@@ -139,6 +139,17 @@ Termination: **Termination clause present**
 
 No termination issues — nothing here traps the reader.
 
+## Liability
+
+Liability: **Liability capped**
+
+- **Cap:** 12 months of fees
+- **Cap basis:** fees paid in the twelve months
+- **Consequential damages waived:** Yes
+- **One-sided cap:** No
+
+No liability issues — nothing here traps the reader.
+
 ## Personal data
 
 No personal data found in the contract text.

@@ -40,6 +40,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Confidentiality check (`confidentiality`): mutual or one-way, the survival period, the carve-outs, the duty to return or destroy — a clause with no carve-outs, no survival after termination, or no return-or-destroy duty is an open issue
 - [x] Payment terms check (`payment`): the due period, late-payment interest, invoicing terms, acceptance gating — a term over 60 days, no invoicing terms, or acceptance-gated payment with no deemed-acceptance deadline is an open issue
 - [x] Termination check (`termination`): termination for convenience, termination for cause, the cure period, immediate termination — one-sided convenience, a cure period under 30 days, or immediate termination with no cure is an open issue
+- [x] Liability cap check (`liability`): the cap in months of fees, the consequential-damages waiver, one-sidedness — unlimited liability, a cap of one month's fees or less, or a one-sided cap is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -68,6 +69,7 @@ legal-doc-reviewer force-majeure contract.txt --report-md force-majeure.md
 legal-doc-reviewer confidentiality contract.txt --report-md confidentiality.md
 legal-doc-reviewer payment contract.txt --report-md payment.md
 legal-doc-reviewer termination contract.txt --report-md termination.md
+legal-doc-reviewer liability contract.txt --report-md liability.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -653,14 +655,24 @@ Pace-rule window work, beyond the roadmap:
   as the cure window, a passing mention of termination in an
   unrelated clause does not count as a termination clause, and a
   contract with no termination clause says so instead of guessing.
+- **Liability cap** — whether liability is capped at all, the cap
+  in months of fees as written, whether indirect and
+  consequential damages are waived, and whether the cap binds one
+  side or both. Flagged as open issues: unlimited liability, a
+  cap of one month's fees or less, and a one-sided cap. Guards: a
+  cap stated as a fixed sum or a multiple of fees with no period
+  is reported as written rather than converted to months, a
+  passing mention of liability in an unrelated clause does not
+  count as a liability clause, and a contract with no liability
+  clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
