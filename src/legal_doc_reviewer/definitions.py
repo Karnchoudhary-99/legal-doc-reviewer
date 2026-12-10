@@ -15,7 +15,11 @@ to as "Term"`` / a parenthetical alias such as ``Acme Corp ("Acme")``).
 Uses are capitalised phrases in clause *bodies* — headings are excluded
 (they are capitalised by convention), and so are occurrences in the
 preamble, which names the parties rather than using defined terms, and
-occurrences inside a term's own definition sentence.
+occurrences inside a term's own definition sentence. Occurrences in
+the execution section are excluded too — a signature block names
+people and job titles ("Alice Chen", "Chief Executive Officer"), not
+terms, so the text is cut at the start of that section before
+scanning.
 
 A phrase counts as a use only when it appears capitalised mid-sentence
 (or quoted); a sentence-initial capital is ordinary English, not a
@@ -33,6 +37,7 @@ import re
 from dataclasses import dataclass
 
 from .clauses import split_clauses
+from .signatures import strip_signature_block
 
 __all__ = [
     "DefinedTerm",
@@ -331,6 +336,11 @@ def _find_uses(
 
 def check_defined_terms(text: str) -> DefinedTermsReport:
     """Check the defined terms of *text* (see module docstring)."""
+    # The execution section holds names and titles, not terms — cut
+    # it off before scanning, or every signer becomes an "undefined
+    # term". Clause indexes are unchanged: the cut only removes tail
+    # lines after the last clause heading.
+    text = strip_signature_block(text)
     clauses = split_clauses(text)
     defined = _find_definitions(clauses)
     uses = _find_uses(clauses)

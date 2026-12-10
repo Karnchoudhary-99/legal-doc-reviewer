@@ -137,3 +137,29 @@ def test_markdown_report_sections():
     assert "## Defined but never used (1)" in md
     assert "Statement of Work" in md
     assert "Confidential Information" in md
+
+
+def test_signer_names_are_not_undefined_terms():
+    # The signed fixture's execution block names people and titles —
+    # "Alice Chen", "Chief Executive Officer", "ACME CORP" — which
+    # are not defined terms. Without the signature-block cut they
+    # would all be reported as used but never defined.
+    text = (FIXTURES / "signatures" / "signed-contract.txt").read_text(encoding="utf-8")
+    report = check_defined_terms(text)
+    assert report.undefined == ()
+    assert report.defined == ()
+
+
+def test_signature_block_without_witness_marker_excluded():
+    text = (
+        "1. Services\n"
+        "Beta shall provide the services.\n"
+        "\n"
+        "ACME CORP\n"
+        "\n"
+        "By: /s/ Alice Chen\n"
+        "Name: Alice Chen\n"
+        "Title: Chief Executive Officer\n"
+    )
+    report = check_defined_terms(text)
+    assert report.undefined == ()
