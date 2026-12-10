@@ -34,6 +34,7 @@ def test_html_is_standalone_with_all_sections():
         "Obligations",
         "Defined terms",
         "Cross-references",
+        "Missing clauses",
         "Personal data",
     ):
         assert section in html

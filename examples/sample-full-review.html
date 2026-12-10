@@ -17,7 +17,7 @@ th { background: #f0f0f0; }
 </style></head><body>
 <h1>Full review: sample_contract.txt</h1>
 <p>Source: <code>sample_contract.txt</code></p>
-<p><strong>Verdict: Review before signing</strong> — 3 open issue(s)</p>
+<p><strong>Verdict: Review before signing</strong> — 5 open issue(s)</p>
 <p>Risk score: <strong>9 (Low)</strong> across 5 clauses</p>
 <h2>At a glance</h2><table><tr><th>Field</th><th>Value</th></tr><tr><td>Parties</td><td>Acme Corp, Beta Ltd</td></tr><tr><td>Contract type</td><td>Master Services Agreement (high confidence)</td></tr><tr><td>Effective date</td><td>Not stated</td></tr><tr><td>Term</td><td>Not stated</td></tr><tr><td>Payment terms</td><td>Acme shall pay all undisputed invoices within 30 days of receipt.</td></tr><tr><td>Liability cap</td><td>Each party&#x27;s total liability shall not exceed the fees paid in the twelve months before the claim.</td></tr><tr><td>Governing law</td><td>Not stated</td></tr></table>
 <h2>Before signing</h2>
@@ -25,6 +25,8 @@ th { background: #f0f0f0; }
 <li>[medium] Steep late-payment interest (1%+/month) (clause 3: 2. Payment)</li>
 <li>[medium] Termination for convenience (clause 5: 4. Termination)</li>
 <li>[undefined] &quot;Statement of Work&quot; is used 1 time(s) but never defined</li>
+<li>[missing] Governing law clause is missing — Without it a dispute leaves the parties arguing about which state&#x27;s law even applies.</li>
+<li>[missing] Intellectual property clause is missing — Without it nobody owns the work product — or both sides think they do.</li>
 </ul>
 <h2>Risk findings</h2>
 <div class="finding medium"><p><span class="badge">medium</span> <strong>Steep late-payment interest (1%+/month)</strong> (clause 3: 2. Payment)</p><p>Excerpt: <q>interest at 1.5% per month</q></p><p>Why it matters: Late-payment interest of 1% per month is 12% a year or more — expensive for a short delay, and it compounds the cost of any genuine invoice dispute.</p><p>Suggested rewrite: Negotiate the rate down (for example 0.5% per month) and make clear it only applies to undisputed amounts.</p></div>
@@ -50,6 +52,18 @@ th { background: #f0f0f0; }
 <p>No cross-references found.</p>
 <h2>Internal conflicts</h2>
 <p>No internal conflicts found.</p>
+<h2>Missing clauses</h2>
+<p>Expected clauses: <strong>6</strong> (4 present, 2 missing)</p>
+<ul>
+<li><strong>Scope of services</strong> — clause 2: 1. Services</li>
+<li><strong>Payment terms</strong> — clause 3: 2. Payment</li>
+<li><strong>Liability cap</strong> — clause 4: 3. Limitation of Liability</li>
+<li><strong>Termination</strong> — clause 5: 4. Termination</li>
+</ul>
+<ul>
+<li><strong>Governing law</strong> — Without it a dispute leaves the parties arguing about which state&#x27;s law even applies.</li>
+<li><strong>Intellectual property</strong> — Without it nobody owns the work product — or both sides think they do.</li>
+</ul>
 <h2>Personal data</h2>
 <p>No personal data found in the contract text.</p>
 <p class="disclaimer">This is a pattern-based review aid, not legal advice. Have a lawyer read the contract before signing.</p>

@@ -15,10 +15,10 @@ renderer lives in :mod:`legal_doc_reviewer.report` style in
 The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
-conflicts, and no PII left in the text. Anything else is "Review
-before signing" — or "Do not sign yet" when a high-severity finding
-is present. The verdict is a review aid, not legal advice; every
-report carries that disclaimer.
+conflicts, no missing clauses, and no PII left in the text. Anything
+else is "Review before signing" — or "Do not sign yet" when a
+high-severity finding is present. The verdict is a review aid, not
+legal advice; every report carries that disclaimer.
 """
 
 from __future__ import annotations
@@ -39,6 +39,11 @@ from .definitions import (
     DefinedTermsReport,
     check_defined_terms,
     render_definitions_json,
+)
+from .missing import (
+    MissingClausesReport,
+    check_missing_clauses,
+    missing_to_dict,
 )
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
@@ -82,6 +87,11 @@ class FullReview:
     defined_terms: DefinedTermsReport = field(default_factory=DefinedTermsReport)
     xrefs: CrossRefsReport = field(default_factory=CrossRefsReport)
     conflicts: ConflictsReport = field(default_factory=ConflictsReport)
+    missing: MissingClausesReport = field(
+        default_factory=lambda: MissingClausesReport(
+            ContractType("unknown", "Unknown", "none")
+        )
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -90,10 +100,10 @@ class FullReview:
 
         High- and medium-severity findings, dangling references,
         capitalised terms used but never defined, definitions never
-        used, attachments never referenced, internal conflicts, and
-        PII left in the text. Low-severity findings are noted in the
-        report but do not count as open issues — they are polish, not
-        blockers.
+        used, attachments never referenced, internal conflicts,
+        clauses missing for the contract type, and PII left in the
+        text. Low-severity findings are noted in the report but do
+        not count as open issues — they are polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -104,6 +114,7 @@ class FullReview:
             + len(self.defined_terms.unused)
             + len(self.xrefs.unreferenced)
             + len(self.conflicts.conflicts)
+            + len(self.missing.missing)
             + len(self.pii)
         )
 
@@ -137,6 +148,7 @@ def run_full_review(
     defined_terms = check_defined_terms(text)
     xrefs = check_cross_references(text)
     conflicts = check_conflicts(text)
+    missing = check_missing_clauses(text, contract_type=detected)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -147,6 +159,7 @@ def run_full_review(
         defined_terms=defined_terms,
         xrefs=xrefs,
         conflicts=conflicts,
+        missing=missing,
         pii=pii,
     )
 
@@ -179,6 +192,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         ),
         "cross_references": json.loads(render_xrefs_json(review.xrefs)),
         "conflicts": conflicts_to_dict(review.conflicts),
+        "missing_clauses": missing_to_dict(review.missing),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -372,6 +386,42 @@ def render_full_review_html(review: FullReview) -> str:
                     f"{_esc(heading)} — <q>{_esc(value.excerpt)}</q></li>"
                 )
             parts.append("</ul>")
+    parts.append("<h2>Missing clauses</h2>")
+    if not review.missing.checked:
+        parts.append(
+            "<p>The contract type is unknown, so this check could not "
+            "run — it does not know which clauses to expect.</p>"
+        )
+    else:
+        parts.append(
+            f"<p>Expected clauses: <strong>{review.missing.expected}"
+            f"</strong> ({len(review.missing.present)} present, "
+            f"{len(review.missing.missing)} missing)</p>"
+        )
+        if review.missing.present:
+            parts.append("<ul>")
+            for item in review.missing.present:
+                heading = (
+                    item.clause_heading or f"Clause {item.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>{_esc(item.label)}</strong> — clause "
+                    f"{item.clause_index}: {_esc(heading)}</li>"
+                )
+            parts.append("</ul>")
+        if review.missing.missing:
+            parts.append("<ul>")
+            for item in review.missing.missing:
+                parts.append(
+                    f"<li><strong>{_esc(item.label)}</strong> — "
+                    f"{_esc(item.why)}</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append(
+                "<p>No clauses missing — the contract covers every "
+                "clause expected of its type.</p>"
+            )
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -427,6 +477,8 @@ def _checklist(review: FullReview) -> list[str]:
             for value in conflict.values
         )
         items.append(f"[conflict] {conflict.label}: {stated}")
+    for item in review.missing.missing:
+        items.append(f"[missing] {item.label} clause is missing — {item.why}")
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -615,6 +667,41 @@ def _conflicts_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _missing_section(review: FullReview) -> list[str]:
+    """The missing-clause check as a Markdown section."""
+    report = review.missing
+    lines = ["## Missing clauses", ""]
+    if not report.checked:
+        lines.append(
+            "The contract type is unknown, so this check could not run — "
+            "it does not know which clauses to expect. State the type "
+            "with `--contract-type` if you know it."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        f"Expected clauses: **{report.expected}** "
+        f"({len(report.present)} present, {len(report.missing)} missing)"
+    )
+    lines.append("")
+    if report.present:
+        for item in report.present:
+            heading = item.clause_heading or f"Clause {item.clause_index}"
+            lines.append(
+                f"- **{item.label}** — clause {item.clause_index}: {heading}"
+            )
+        lines.append("")
+    if report.missing:
+        for item in report.missing:
+            lines.append(f"- **{item.label}** — {item.why}")
+        lines.append("")
+    else:
+        lines.append("No clauses missing — the contract covers every "
+                     "clause expected of its type.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -707,6 +794,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_defined_terms_section(review))
     lines.extend(_xrefs_section(review))
     lines.extend(_conflicts_section(review))
+    lines.extend(_missing_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

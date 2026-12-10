@@ -41,6 +41,11 @@ from .full_review import (
 )
 from .ical import render_calendar
 from .ingest import UnsupportedFormatError, load_text
+from .missing import (
+    check_missing_clauses,
+    render_missing_json,
+    render_missing_markdown,
+)
 from .obligations import (
     extract_obligations,
     render_obligations_json,
@@ -393,6 +398,38 @@ def _cmd_conflicts(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_conflicts_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_missing_clauses(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+    contract_type: ContractType | None = None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_missing_clauses(text, contract_type=contract_type)
+
+    if as_json:
+        print(render_missing_json(report))
+    else:
+        print(render_missing_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_missing_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_missing_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -919,6 +956,31 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the conflicts report as JSON to PATH.",
     )
 
+    missing_cmd = sub.add_parser(
+        "missing-clauses",
+        help="Check which clauses a contract of its type is missing: "
+        "an NDA with no return-of-materials clause, an MSA with no "
+        "liability cap, a lease with no security deposit.",
+    )
+    missing_cmd.add_argument("file", type=Path, help="Contract file.")
+    missing_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the missing-clauses report as JSON instead of text.",
+    )
+    missing_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the missing-clauses report as Markdown to PATH.",
+    )
+    missing_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the missing-clauses report as JSON to PATH.",
+    )
+    missing_cmd.add_argument(
+        "--contract-type", choices=_CONTRACT_TYPE_CHOICES, default=None,
+        help="State the contract type instead of detecting it "
+        "(nda, msa, services, employment, lease, saas).",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1114,6 +1176,17 @@ def main(argv: list[str] | None = None) -> int:
             args.as_json,
             args.report_md,
             args.report_json,
+        )
+    if args.command == "missing-clauses":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_missing_clauses(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+            _contract_type_override(args.contract_type),
         )
     if args.command == "full-review":
         if not args.file.is_file():
