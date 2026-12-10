@@ -79,9 +79,8 @@ def test_ip_report_md_written(tmp_path, capsys):
         == 0
     )
     assert "report written" in capsys.readouterr().out
-    assert (
-        "Intellectual property: **IP clause present**"
-        in report.read_text(encoding="utf-8")
+    assert "Intellectual property: **IP clause present**" in report.read_text(
+        encoding="utf-8"
     )
 
 

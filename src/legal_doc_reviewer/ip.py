@@ -195,7 +195,9 @@ def _licence_term_limited(text: str) -> bool:
     lowered = text.lower()
     return bool(
         re.search(r"licen[cs]e[^.;]{0,60}(?:for|during) the term", lowered)
-        or re.search(r"licen[cs]e[^.;]{0,60}terminates? (?:on|upon) termination", lowered)
+        or re.search(
+            r"licen[cs]e[^.;]{0,60}terminates? (?:on|upon) termination", lowered
+        )
     )
 
 
@@ -326,9 +328,7 @@ def check_ip(text: str) -> IpReport:
         else False
     )
     modify = (
-        _licence_modify(joined)
-        if licence not in ("none", "not_applicable")
-        else False
+        _licence_modify(joined) if licence not in ("none", "not_applicable") else False
     )
     survives = _licence_survives(joined)
     term_limited = _licence_term_limited(joined)
@@ -472,7 +472,9 @@ def render_ip_markdown(report: IpReport, source: str = "") -> str:
         "present": "IP clause present",
         "silent": "No IP clause",
     }
-    lines.append(f"Intellectual property: **{kind_labels.get(report.kind, report.kind)}**")
+    lines.append(
+        f"Intellectual property: **{kind_labels.get(report.kind, report.kind)}**"
+    )
     lines.append("")
     if report.kind == "silent":
         lines.append(
