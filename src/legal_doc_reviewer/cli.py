@@ -25,6 +25,11 @@ from .conflicts import (
     render_conflicts_json,
     render_conflicts_markdown,
 )
+from .confidentiality import (
+    check_confidentiality,
+    render_confidentiality_json,
+    render_confidentiality_markdown,
+)
 from .contract_type import ContractType, from_slug
 from .eval import evaluate, render_markdown as render_eval_markdown
 from .definitions import (
@@ -543,6 +548,37 @@ def _cmd_force_majeure(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_force_majeure_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_confidentiality(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_confidentiality(text)
+
+    if as_json:
+        print(render_confidentiality_json(report))
+    else:
+        print(render_confidentiality_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_confidentiality_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_confidentiality_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1208,6 +1244,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the force majeure report as JSON to PATH.",
     )
 
+    confidentiality_cmd = sub.add_parser(
+        "confidentiality",
+        help="Check a contract's confidentiality terms: mutual or "
+        "one-way, the survival period, the carve-outs, and the duty "
+        "to return or destroy the material.",
+    )
+    confidentiality_cmd.add_argument("file", type=Path, help="Contract file.")
+    confidentiality_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the confidentiality report as JSON instead of text.",
+    )
+    confidentiality_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the confidentiality report as Markdown to PATH.",
+    )
+    confidentiality_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the confidentiality report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1450,6 +1506,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_force_majeure(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "confidentiality":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_confidentiality(
             args.file,
             args.as_json,
             args.report_md,
