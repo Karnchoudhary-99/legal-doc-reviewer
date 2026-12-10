@@ -52,6 +52,11 @@ from .obligations import (
     render_obligations_markdown,
 )
 from .pii import redact_text, render_pii_json, render_pii_markdown
+from .renewal import (
+    check_renewal,
+    render_renewal_json,
+    render_renewal_markdown,
+)
 from .report import filter_findings, render_html, render_json, render_markdown
 from .rules import RULES, SEVERITY_ORDER
 from .scoring import DocumentReview, review_document
@@ -435,6 +440,37 @@ def _cmd_signatures(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_signatures_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_renewal(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_renewal(text)
+
+    if as_json:
+        print(render_renewal_json(report))
+    else:
+        print(render_renewal_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_renewal_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_renewal_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1038,6 +1074,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the signatures report as JSON to PATH.",
     )
 
+    renewal_cmd = sub.add_parser(
+        "renewal",
+        help="Check a contract's renewal terms: automatic or by "
+        "agreement, the initial and renewal terms, the opt-out "
+        "notice window, and the traps (short window, no stated "
+        "way to stop it, renewal longer than the initial term).",
+    )
+    renewal_cmd.add_argument("file", type=Path, help="Contract file.")
+    renewal_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the renewal report as JSON instead of text.",
+    )
+    renewal_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the renewal report as Markdown to PATH.",
+    )
+    renewal_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the renewal report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1250,6 +1307,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_signatures(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "renewal":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_renewal(
             args.file,
             args.as_json,
             args.report_md,
