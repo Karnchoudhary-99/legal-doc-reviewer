@@ -15,10 +15,11 @@ renderer lives in :mod:`legal_doc_reviewer.report` style in
 The verdict is deliberately conservative: a contract is "Ready to
 sign" only when there are no high-severity findings, no dangling
 cross-references, no undefined capitalised terms, no internal
-conflicts, no missing clauses, and no PII left in the text. Anything
-else is "Review before signing" — or "Do not sign yet" when a
-high-severity finding is present. The verdict is a review aid, not
-legal advice; every report carries that disclaimer.
+conflicts, no missing clauses, no party left unsigned once signing
+has started, and no PII left in the text. Anything else is "Review
+before signing" — or "Do not sign yet" when a high-severity finding
+is present. The verdict is a review aid, not legal advice; every
+report carries that disclaimer.
 """
 
 from __future__ import annotations
@@ -49,6 +50,11 @@ from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
 from .report import HTML_STYLE, review_to_dict
 from .scoring import DocumentReview, review_document
+from .signatures import (
+    SignaturesReport,
+    check_signatures,
+    signatures_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
 
@@ -92,6 +98,7 @@ class FullReview:
             ContractType("unknown", "Unknown", "none")
         )
     )
+    signatures: SignaturesReport = field(default_factory=SignaturesReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -101,9 +108,10 @@ class FullReview:
         High- and medium-severity findings, dangling references,
         capitalised terms used but never defined, definitions never
         used, attachments never referenced, internal conflicts,
-        clauses missing for the contract type, and PII left in the
-        text. Low-severity findings are noted in the report but do
-        not count as open issues — they are polish, not blockers.
+        clauses missing for the contract type, parties without a
+        signed signature block once signing has started, and PII left
+        in the text. Low-severity findings are noted in the report but
+        do not count as open issues — they are polish, not blockers.
         """
         counts = self.review.counts
         return (
@@ -115,6 +123,7 @@ class FullReview:
             + len(self.xrefs.unreferenced)
             + len(self.conflicts.conflicts)
             + len(self.missing.missing)
+            + len(self.signatures.missing)
             + len(self.pii)
         )
 
@@ -149,6 +158,7 @@ def run_full_review(
     xrefs = check_cross_references(text)
     conflicts = check_conflicts(text)
     missing = check_missing_clauses(text, contract_type=detected)
+    signatures = check_signatures(text, parties=tuple(summary.parties))
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -160,6 +170,7 @@ def run_full_review(
         xrefs=xrefs,
         conflicts=conflicts,
         missing=missing,
+        signatures=signatures,
         pii=pii,
     )
 
@@ -193,6 +204,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "cross_references": json.loads(render_xrefs_json(review.xrefs)),
         "conflicts": conflicts_to_dict(review.conflicts),
         "missing_clauses": missing_to_dict(review.missing),
+        "signatures": signatures_to_dict(review.signatures),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -422,6 +434,44 @@ def render_full_review_html(review: FullReview) -> str:
                 "<p>No clauses missing — the contract covers every "
                 "clause expected of its type.</p>"
             )
+    parts.append("<h2>Signatures</h2>")
+    if not review.signatures.checked:
+        parts.append(
+            "<p>No signature blocks found — the contract appears "
+            "unsigned. That is the normal state of a draft under "
+            "review, so no party is reported as missing a "
+            "signature.</p>"
+        )
+    else:
+        parts.append(
+            f"<p>Signature blocks: <strong>{len(review.signatures.blocks)}"
+            f"</strong> ({sum(1 for b in review.signatures.blocks if b.signed)} "
+            f"signed)</p>"
+        )
+        parts.append("<ul>")
+        for block in review.signatures.blocks:
+            who = block.party or block.signer or "Unnamed block"
+            state = "signed" if block.signed else "blank — not signed"
+            detail = (
+                f" — signer {_esc(block.signer)}" if block.signer else ""
+            )
+            date = f" on {_esc(block.date)}" if block.date else ""
+            parts.append(
+                f"<li><strong>{_esc(who)}</strong> — {state}{detail}{date}</li>"
+            )
+        parts.append("</ul>")
+        if review.signatures.missing:
+            parts.append("<ul>")
+            for item in review.signatures.missing:
+                parts.append(
+                    f"<li><strong>{_esc(item.party)}</strong> — "
+                    f"{_esc(item.reason)}</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append(
+                "<p>Every party has a signed signature block.</p>"
+            )
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -479,6 +529,8 @@ def _checklist(review: FullReview) -> list[str]:
         items.append(f"[conflict] {conflict.label}: {stated}")
     for item in review.missing.missing:
         items.append(f"[missing] {item.label} clause is missing — {item.why}")
+    for item in review.signatures.missing:
+        items.append(f"[signature] {item.party} — {item.reason}")
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -702,6 +754,50 @@ def _missing_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _signatures_section(review: FullReview) -> list[str]:
+    """The signature check as a Markdown section."""
+    report = review.signatures
+    lines = ["## Signatures", ""]
+    if not report.checked:
+        lines.append(
+            "No signature blocks found — the contract appears "
+            "unsigned. That is the normal state of a draft under "
+            "review, so no party is reported as missing a signature."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        f"Signature blocks: **{len(report.blocks)}** "
+        f"({sum(1 for b in report.blocks if b.signed)} signed)"
+    )
+    lines.append("")
+    for block in report.blocks:
+        who = block.party or block.signer or "Unnamed block"
+        state = "signed" if block.signed else "blank — not signed"
+        detail = f" — signer {block.signer}" if block.signer else ""
+        date = f" on {block.date}" if block.date else ""
+        lines.append(f"- **{who}** — {state}{detail}{date}")
+    lines.append("")
+    if report.missing:
+        for item in report.missing:
+            lines.append(f"- **{item.party}** — {item.reason}.")
+        lines.append("")
+    else:
+        lines.append("Every party has a signed signature block.")
+        lines.append("")
+    if report.unmatched:
+        lines.append(
+            "Unmatched blocks (a party or signer the contract's party "
+            "list does not contain — reported, not flagged):"
+        )
+        lines.append("")
+        for block in report.unmatched:
+            who = block.party or block.signer or "Unnamed block"
+            lines.append(f"- **{who}** (line {block.line})")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -795,6 +891,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_xrefs_section(review))
     lines.extend(_conflicts_section(review))
     lines.extend(_missing_section(review))
+    lines.extend(_signatures_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
