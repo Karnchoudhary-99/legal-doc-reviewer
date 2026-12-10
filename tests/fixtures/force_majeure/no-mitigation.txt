@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Force Majeure
+Neither party shall be liable for any failure to perform due to force majeure events, including natural disasters, pandemics, war and government actions. The affected party shall promptly notify the other party within 10 days of the event. If the event continues for more than 90 days, either party may terminate this agreement.

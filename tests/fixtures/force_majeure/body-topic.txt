@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Excuse for Non-Performance
+Neither party shall be liable for failure to perform due to force majeure events, including natural disasters, pandemics, war and government actions. The affected party shall promptly notify the other party within 10 days of the event. The affected party shall use reasonable efforts to mitigate the effects of the event and resume performance as soon as practicable. If the event continues for more than 90 days, either party may terminate this agreement.
