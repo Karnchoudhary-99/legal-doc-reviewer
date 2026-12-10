@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Pricing
+The parties acknowledge the confidentiality of the pricing in this agreement.
