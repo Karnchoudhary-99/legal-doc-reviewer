@@ -109,6 +109,12 @@ Force majeure: **No force majeure clause**
 
 No force majeure clause found — the contract leaves force majeure to the background law.
 
+## Confidentiality
+
+Confidentiality: **No confidentiality clause**
+
+No confidentiality clause found — the contract leaves confidentiality to a separate NDA.
+
 ## Personal data
 
 No personal data found in the contract text.
