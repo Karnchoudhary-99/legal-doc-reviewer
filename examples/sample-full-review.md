@@ -2,7 +2,7 @@
 
 Source: `sample_contract.txt`
 
-**Verdict: Review before signing** — 3 open issue(s)
+**Verdict: Review before signing** — 5 open issue(s)
 
 Risk score: **9 (Low)** across 5 clauses
 
@@ -21,6 +21,8 @@ Risk score: **9 (Low)** across 5 clauses
 - [ ] [medium] Steep late-payment interest (1%+/month) (clause 3: 2. Payment)
 - [ ] [medium] Termination for convenience (clause 5: 4. Termination)
 - [ ] [undefined] "Statement of Work" is used 1 time(s) but never defined
+- [ ] [missing] Governing law clause is missing — Without it a dispute leaves the parties arguing about which state's law even applies.
+- [ ] [missing] Intellectual property clause is missing — Without it nobody owns the work product — or both sides think they do.
 
 ## Risk findings
 
@@ -72,6 +74,18 @@ No cross-references found.
 Checked: Termination notice period (1 value(s)), Payment terms (1 value(s)).
 
 No internal conflicts found.
+
+## Missing clauses
+
+Expected clauses: **6** (4 present, 2 missing)
+
+- **Scope of services** — clause 2: 1. Services
+- **Payment terms** — clause 3: 2. Payment
+- **Liability cap** — clause 4: 3. Limitation of Liability
+- **Termination** — clause 5: 4. Termination
+
+- **Governing law** — Without it a dispute leaves the parties arguing about which state's law even applies.
+- **Intellectual property** — Without it nobody owns the work product — or both sides think they do.
 
 ## Personal data
 
