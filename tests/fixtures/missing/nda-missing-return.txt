@@ -1,0 +1,12 @@
+NON-DISCLOSURE AGREEMENT
+
+This Non-Disclosure Agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Confidentiality
+The Receiving Party shall not disclose any Confidential Information of the Disclosing Party to any third party.
+
+2. Term
+The term of this agreement is 2 years from the Effective Date.
+
+3. Exclusions
+Information that is publicly available or independently developed is not confidential.
