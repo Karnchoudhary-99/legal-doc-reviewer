@@ -76,6 +76,7 @@ _CARVEOUT_PATTERNS: dict[str, tuple[str, ...]] = {
         r"legally required",
         r"court order",
         r"required to disclose by (?:law|legal process)",
+        r"required to be disclosed by (?:law|legal process)",
         r"disclosure required by (?:law|legal process)",
     ),
     "prior_knowledge": (
