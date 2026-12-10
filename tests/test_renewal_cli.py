@@ -76,9 +76,7 @@ def test_renewal_report_md_written(tmp_path, capsys):
         == 0
     )
     assert "report written" in capsys.readouterr().out
-    assert "Renewal: **Renewal by agreement**" in report.read_text(
-        encoding="utf-8"
-    )
+    assert "Renewal: **Renewal by agreement**" in report.read_text(encoding="utf-8")
 
 
 def test_renewal_missing_file_is_error(capsys):

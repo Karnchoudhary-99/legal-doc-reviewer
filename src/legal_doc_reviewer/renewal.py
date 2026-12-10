@@ -54,9 +54,9 @@ __all__ = [
     "RenewalIssue",
     "RenewalReport",
     "check_renewal",
-    "renewal_to_dict",
     "render_renewal_json",
     "render_renewal_markdown",
+    "renewal_to_dict",
 ]
 
 #: An opt-out window shorter than this is easy to miss.
@@ -325,14 +325,22 @@ def _extract_terms(
         if match:
             initial = _parse_duration(match.group(0))
     for pattern in (
-        rf"renewal terms? (?:of|is|shall be)\s+{_COUNT}[\s-]+"
-        r"(?:days?|weeks?|months?|years?)\b",
-        rf"successive (?:terms?|periods?) of\s+{_COUNT}[\s-]+"
-        r"(?:days?|weeks?|months?|years?)\b",
-        rf"additional (?:terms?|periods?) of\s+{_COUNT}[\s-]+"
-        r"(?:days?|weeks?|months?|years?)\b",
-        rf"renew(?:s|ed)? (?:for )?(?:successive )?"
-        rf"{_COUNT}[\s-]+(?:days?|weeks?|months?|years?)\b",
+        (
+            rf"renewal terms? (?:of|is|shall be)\s+{_COUNT}[\s-]+"
+            r"(?:days?|weeks?|months?|years?)\b"
+        ),
+        (
+            rf"successive (?:terms?|periods?) of\s+{_COUNT}[\s-]+"
+            r"(?:days?|weeks?|months?|years?)\b"
+        ),
+        (
+            rf"additional (?:terms?|periods?) of\s+{_COUNT}[\s-]+"
+            r"(?:days?|weeks?|months?|years?)\b"
+        ),
+        (
+            rf"renew(?:s|ed)? (?:for )?(?:successive )?"
+            rf"{_COUNT}[\s-]+(?:days?|weeks?|months?|years?)\b"
+        ),
     ):
         match = re.search(pattern, renewal_text, re.IGNORECASE)
         if match:
@@ -369,7 +377,8 @@ def check_renewal(text: str) -> RenewalReport:
     else:
         kind = "unclear"
     explicit_no_renewal = kind == "none" and any(
-        re.search(p, f"{h} {b}".lower()) for _, h, b in topic
+        re.search(p, f"{h} {b}".lower())
+        for _, h, b in topic
         for p in _NO_RENEWAL_PATTERNS
     )
     joined = " ".join(f"{heading} {body}" for _, heading, body in topic)
@@ -416,10 +425,7 @@ def check_renewal(text: str) -> RenewalReport:
                     clause_heading=first_heading,
                 )
             )
-        elif (
-            initial is not None
-            and renewal[1] > initial[1]
-        ):
+        elif initial is not None and renewal[1] > initial[1]:
             issues.append(
                 RenewalIssue(
                     kind="longer_renewal",
@@ -503,9 +509,7 @@ def render_renewal_markdown(report: RenewalReport, source: str = "") -> str:
     lines.append(f"- **Initial term:** {report.initial_term or 'Not stated'}")
     lines.append(f"- **Renewal term:** {report.renewal_term or 'Not stated'}")
     notice = (
-        f"{report.notice_days} days"
-        if report.notice_days is not None
-        else "Not stated"
+        f"{report.notice_days} days" if report.notice_days is not None else "Not stated"
     )
     lines.append(f"- **Opt-out notice window:** {notice}")
     lines.append("")

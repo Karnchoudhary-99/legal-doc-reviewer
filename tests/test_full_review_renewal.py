@@ -86,9 +86,7 @@ def test_json_carries_renewal_section():
     data = json.loads(render_full_review_json(_short_notice()))
     assert data["renewal"]["kind"] == "auto"
     assert data["renewal"]["notice_days"] == 10
-    assert [issue["kind"] for issue in data["renewal"]["issues"]] == [
-        "short_notice"
-    ]
+    assert [issue["kind"] for issue in data["renewal"]["issues"]] == ["short_notice"]
 
 
 def test_html_renewal_section():
