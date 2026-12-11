@@ -1501,6 +1501,88 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No notices issues.</p>")
+    parts.append("<h2>Non-solicitation</h2>")
+    ns_labels = {
+        "present": "Non-solicitation clause present",
+        "silent": "No non-solicitation clause",
+    }
+    parts.append(
+        "<p>Non-solicitation: <strong>"
+        f"{_esc(ns_labels.get(review.non_solicitation.kind, review.non_solicitation.kind))}"
+        "</strong></p>"
+    )
+    if review.non_solicitation.kind == "silent":
+        parts.append(
+            "<p>No non-solicitation clause found — the contract "
+            "does not restrict either party from soliciting "
+            "the other party's people or customers.</p>"
+        )
+    else:
+        nsr = review.non_solicitation
+        direction_labels = {
+            "mutual": "Mutual",
+            "one_way": "One-way",
+            "unclear": "Unclear",
+        }
+        restricted_labels = {
+            "employees": "Employees",
+            "contractors": "Contractors",
+            "customers": "Customers",
+            "suppliers": "Suppliers",
+        }
+        restricted = (
+            ", ".join(
+                restricted_labels.get(item, item)
+                for item in nsr.restricted
+            )
+            or "None named"
+        )
+        duration = nsr.duration_as_written or "Not stated"
+        if nsr.duration_months is not None:
+            duration += f" ({nsr.duration_months} months)"
+        carve_out_labels = {
+            "general_advertising": "General advertising",
+            "search_firms": "Search firms",
+            "unsolicited": "Unsolicited applications",
+            "former_employees": "Former employees",
+            "consent": "Prior consent",
+        }
+        carve_outs = (
+            ", ".join(
+                carve_out_labels.get(item, item)
+                for item in nsr.carve_outs
+            )
+            or "None stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Direction</td><td>"
+            f"{_esc(direction_labels.get(nsr.direction, nsr.direction))}"
+            "</td></tr>"
+            f"<tr><td>Off limits</td><td>{_esc(restricted)}</td></tr>"
+            f"<tr><td>Duration</td><td>{_esc(duration)}</td></tr>"
+            "<tr><td>Bars hiring itself</td><td>"
+            f"{'Yes' if nsr.covers_hiring else 'No'}</td></tr>"
+            "<tr><td>Covers indirect solicitation</td><td>"
+            f"{'Yes' if nsr.indirect else 'No'}</td></tr>"
+            f"<tr><td>Carve-outs</td><td>{_esc(carve_outs)}</td></tr>"
+            "</table>"
+        )
+        if nsr.issues:
+            parts.append("<ul>")
+            for issue in nsr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No non-solicitation issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
