@@ -1417,6 +1417,75 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No insurance issues.</p>")
+    parts.append("<h2>Notices</h2>")
+    not_labels = {
+        "present": "Notices clause present",
+        "silent": "No notices clause",
+    }
+    parts.append(
+        f"<p>Notices: <strong>"
+        f"{_esc(not_labels.get(review.notices.kind, review.notices.kind))}"
+        f"</strong></p>"
+    )
+    if review.notices.kind == "silent":
+        parts.append(
+            "<p>No notices clause found — the contract "
+            "does not say how notices under it must be given.</p>"
+        )
+    else:
+        notr = review.notices
+        method_labels = {
+            "personal_delivery": "Personal delivery",
+            "courier": "Courier",
+            "registered_mail": "Registered mail",
+            "post": "Post",
+            "email": "Email",
+            "fax": "Fax",
+            "portal": "Portal",
+        }
+        methods = (
+            ", ".join(
+                method_labels.get(item, item)
+                for item in notr.methods
+            )
+            or "None named"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Must be in writing</td><td>"
+            f"{'Yes' if notr.writing_required else 'No'}</td></tr>"
+            "<tr><td>Oral notices allowed</td><td>"
+            f"{'Yes' if notr.oral_allowed else 'No'}</td></tr>"
+            f"<tr><td>Delivery methods</td><td>{_esc(methods)}</td></tr>"
+            "<tr><td>Notice addresses stated</td><td>"
+            f"{'Yes' if notr.addresses_stated else 'No'}</td></tr>"
+            "<tr><td>Deemed receipt rule</td><td>"
+            f"{'Yes' if notr.deemed_receipt else 'No'}</td></tr>"
+            "<tr><td>Deemed received when sent</td><td>"
+            f"{'Yes' if notr.deemed_on_sending else 'No'}</td></tr>"
+            "<tr><td>Email confirmation</td><td>"
+            f"{'Yes' if notr.email_confirmation else 'No'}</td></tr>"
+            "<tr><td>Email notices excluded</td><td>"
+            f"{'Yes' if notr.email_excluded else 'No'}</td></tr>"
+            "<tr><td>Address-change mechanism</td><td>"
+            f"{'Yes' if notr.address_change else 'No'}</td></tr>"
+            "</table>"
+        )
+        if notr.issues:
+            parts.append("<ul>")
+            for issue in notr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No notices issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
