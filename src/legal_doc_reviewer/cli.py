@@ -87,6 +87,11 @@ from .missing import (
     render_missing_json,
     render_missing_markdown,
 )
+from .non_solicitation import (
+    check_non_solicitation,
+    render_non_solicitation_json,
+    render_non_solicitation_markdown,
+)
 from .notices import (
     check_notices,
     render_notices_json,
@@ -904,6 +909,37 @@ def _cmd_notices(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_notices_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_non_solicitation(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_non_solicitation(text)
+
+    if as_json:
+        print(render_non_solicitation_json(report))
+    else:
+        print(render_non_solicitation_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_non_solicitation_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_non_solicitation_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1832,6 +1868,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the notices report as JSON to PATH.",
     )
 
+    non_solicitation_cmd = sub.add_parser(
+        "non-solicitation",
+        help="Check a contract's non-solicitation clause: direction, "
+        "who is off limits, duration, hiring coverage and carve-outs.",
+    )
+    non_solicitation_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    non_solicitation_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the non-solicitation report as JSON instead of text.",
+    )
+    non_solicitation_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the non-solicitation report as Markdown to PATH.",
+    )
+    non_solicitation_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the non-solicitation report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2184,6 +2241,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_notices(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "non-solicitation":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_non_solicitation(
             args.file,
             args.as_json,
             args.report_md,
