@@ -44,6 +44,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Governing law and disputes check (`disputes`): the governing law, the mechanism, the arbitration seat and rules, any jury waiver — arbitration with no seat or no rules, a jury waiver, or a disputes clause with no governing law is an open issue
 - [x] Intellectual property check (`ip`): who owns the work product, the licence granted to the client, whether the provider's pre-existing IP is carved out — unclear ownership, the provider keeping the work product, no licence to use it, a licence with no right to modify, a licence that ends at termination, or an assignment with no background-IP carve-out is an open issue
 - [x] Indemnity check (`indemnity`): who indemnifies whom, what the indemnity covers, whether it is capped, whether it carries a duty to defend, notice and cooperation — a one-sided indemnity, an uncapped indemnity, no duty to defend, third-party cover with no IP cover, no notice or cooperation, or a direction that never says which side indemnifies is an open issue
+- [x] Warranty check (`warranty`): who warrants what, the warranty period, any disclaimer, the remedy for breach, the claim notice window — everything disclaimed as is, nothing promised, a period under 90 days, no remedy, an exclusive remedy with no refund, or a claim window under 15 days is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -75,6 +76,8 @@ legal-doc-reviewer termination contract.txt --report-md termination.md
 legal-doc-reviewer liability contract.txt --report-md liability.md
 legal-doc-reviewer disputes contract.txt --report-md disputes.md
 legal-doc-reviewer ip contract.txt --report-md ip.md
+legal-doc-reviewer indemnity contract.txt --report-md indemnity.md
+legal-doc-reviewer warranty contract.txt --report-md warranty.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -713,14 +716,32 @@ Pace-rule window work, beyond the roadmap:
   when third-party claims are in scope; an unstated cap is
   reported, not flagged; and a contract with no indemnity clause
   says so instead of guessing.
+- **Warranty** — who warrants (each party, one side only, or
+  nobody), what is expressly promised (professional services,
+  conformance to the specifications, non-infringement,
+  compliance with applicable law, freedom from malware,
+  authority to enter into the agreement), the warranty period
+  as written, the disclaimer (all warranties, only the implied
+  ones, or none), the remedy for breach and whether it is the
+  sole remedy, and the claim notice window after discovery.
+  Flagged as open issues: everything disclaimed as is, no
+  express warranty at all, a period under 90 days, a promise
+  with no remedy, an exclusive repair-or-replace remedy with
+  no refund, and a claim window under 15 days. Guards: a
+  passing mention of warranty in an unrelated clause (or
+  "breach of warranty" inside an indemnity) does not count as
+  a warranty clause; disclaiming the implied warranties beside
+  express ones is normal and not flagged; an unstated period
+  is reported, not guessed; and a contract with no warranty
+  clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
