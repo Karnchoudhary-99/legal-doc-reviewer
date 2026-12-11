@@ -61,10 +61,7 @@ def test_sample_contract_indemnity_is_silent():
 
 def test_indemnity_in_checklist():
     md = render_full_review_markdown(_one_sided())
-    assert (
-        "- [ ] [indemnity] Only the provider indemnifies the client"
-        in md
-    )
+    assert "- [ ] [indemnity] Only the provider indemnifies the client" in md
 
 
 def test_markdown_indemnity_section():
@@ -89,7 +86,9 @@ def test_json_indemnity_section():
 
 def test_html_indemnity_section():
     html = render_full_review_html(_one_sided())
-    section = html[html.index("<h2>Indemnity</h2>") : html.index("<h2>Personal data</h2>")]
+    section = html[
+        html.index("<h2>Indemnity</h2>") : html.index("<h2>Personal data</h2>")
+    ]
     assert "Indemnity clause present" in section
     assert "One-way (provider indemnifies the client)" in section
     assert "[one_sided_indemnity]" in section

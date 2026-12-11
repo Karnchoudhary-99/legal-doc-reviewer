@@ -439,9 +439,7 @@ def render_indemnity_markdown(report: IndemnityReport, source: str = "") -> str:
         "present": "Indemnity clause present",
         "silent": "No indemnity clause",
     }
-    lines.append(
-        f"Indemnity: **{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"Indemnity: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -481,9 +479,7 @@ def render_indemnity_markdown(report: IndemnityReport, source: str = "") -> str:
         "unstated": "Not stated",
     }.get(report.cap, report.cap)
     lines.append(f"- **Cap:** {cap}")
-    lines.append(
-        "- **Duty to defend:** " + ("Yes" if report.defense_duty else "No")
-    )
+    lines.append("- **Duty to defend:** " + ("Yes" if report.defense_duty else "No"))
     lines.append(
         "- **Notice required:** " + ("Yes" if report.notice_required else "No")
     )

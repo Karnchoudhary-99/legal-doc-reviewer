@@ -134,8 +134,7 @@ def test_markdown_clean_report():
     assert "- **Direction:** Mutual (each party indemnifies the other)" in md
     assert (
         "- **Scope:** Third-party claims, IP infringement, "
-        "Breach of the agreement, Negligence or wilful misconduct"
-        in md
+        "Breach of the agreement, Negligence or wilful misconduct" in md
     )
     assert "- **Cap:** Capped at the liability cap" in md
     assert "- **Duty to defend:** Yes" in md
@@ -143,8 +142,6 @@ def test_markdown_clean_report():
 
 
 def test_markdown_silent_report():
-    md = render_indemnity_markdown(
-        check_indemnity(_fixture("passing-mention.txt"))
-    )
+    md = render_indemnity_markdown(check_indemnity(_fixture("passing-mention.txt")))
     assert "Indemnity: **No indemnity clause**" in md
     assert "leaves indemnity to the background law" in md
