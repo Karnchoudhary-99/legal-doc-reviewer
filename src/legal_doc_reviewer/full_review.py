@@ -19,7 +19,8 @@ conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
 termination trap, no liability trap, no disputes trap, no IP trap,
-no indemnity trap, and no PII left in the text.
+no indemnity trap, no warranty trap, and no PII left in
+the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -105,6 +106,7 @@ from .termination import (
     check_termination,
     termination_to_dict,
 )
+from .warranty import WarrantyReport, check_warranty, warranty_to_dict
 from .xrefs import CrossRefsReport, check_cross_references, render_xrefs_json
 
 __all__ = [
@@ -164,6 +166,7 @@ class FullReview:
     disputes: DisputesReport = field(default_factory=DisputesReport)
     ip: IpReport = field(default_factory=IpReport)
     indemnity: IndemnityReport = field(default_factory=IndemnityReport)
+    warranty: WarrantyReport = field(default_factory=WarrantyReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -177,7 +180,8 @@ class FullReview:
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
-        disputes traps, IP traps, indemnity traps, and PII left in
+        disputes traps, IP traps, indemnity traps, warranty traps,
+        and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
         issues — they are polish, not blockers.
@@ -203,6 +207,7 @@ class FullReview:
             + len(self.disputes.issues)
             + len(self.ip.issues)
             + len(self.indemnity.issues)
+            + len(self.warranty.issues)
             + len(self.pii)
         )
 
@@ -248,6 +253,7 @@ def run_full_review(
     disputes = check_disputes(text)
     ip = check_ip(text)
     indemnity = check_indemnity(text)
+    warranty = check_warranty(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -270,6 +276,7 @@ def run_full_review(
         disputes=disputes,
         ip=ip,
         indemnity=indemnity,
+        warranty=warranty,
         pii=pii,
     )
 
@@ -314,6 +321,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "disputes": disputes_to_dict(review.disputes),
         "ip": ip_to_dict(review.ip),
         "indemnity": indemnity_to_dict(review.indemnity),
+        "warranty": warranty_to_dict(review.warranty),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1123,6 +1131,91 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No indemnity issues.</p>")
+    parts.append("<h2>Warranty</h2>")
+    warranty_labels = {
+        "present": "Warranty clause present",
+        "silent": "No warranty clause",
+    }
+    parts.append(
+        f"<p>Warranty: <strong>"
+        f"{_esc(warranty_labels.get(review.warranty.kind, review.warranty.kind))}"
+        f"</strong></p>"
+    )
+    if review.warranty.kind == "silent":
+        parts.append(
+            "<p>No warranty clause found — the "
+            "contract leaves warranties to the background law.</p>"
+        )
+    else:
+        warrantor = {
+            "mutual": "Mutual (each party warrants)",
+            "provider": "Provider only",
+            "client": "Client only",
+            "none": "None stated",
+        }.get(review.warranty.warrantor, review.warranty.warrantor)
+        scope_labels = {
+            "professional_services": "Professional and workmanlike services",
+            "conformance": "Conformance to the specifications",
+            "non_infringement": "Non-infringement",
+            "compliance_with_law": "Compliance with applicable law",
+            "no_malware": "Free from malware",
+            "authority": "Authority to enter into the agreement",
+        }
+        scope = (
+            ", ".join(
+                scope_labels.get(item, item) for item in review.warranty.scope
+            )
+            or "None stated"
+        )
+        period = (
+            f"{review.warranty.period_as_written} "
+            f"({review.warranty.period_days} days)"
+            if review.warranty.period_as_written
+            else "Not stated"
+        )
+        disclaimer = {
+            "all": "All warranties disclaimed (as is)",
+            "implied": "Implied warranties disclaimed",
+            "none": "None",
+        }.get(review.warranty.disclaimer, review.warranty.disclaimer)
+        remedy = {
+            "repair_replace_refund": "Repair, replace or re-perform, then refund",
+            "repair_replace": "Repair, replace or re-perform",
+            "refund": "Refund",
+            "unstated": "Not stated",
+        }.get(review.warranty.remedy, review.warranty.remedy)
+        if review.warranty.exclusive_remedy:
+            remedy += " (sole and exclusive remedy)"
+        claim = (
+            f"Within {review.warranty.claim_notice_days} days after discovery"
+            if review.warranty.claim_notice_days is not None
+            else "Not stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Warrantor</td><td>{_esc(warrantor)}</td></tr>"
+            f"<tr><td>Express warranties</td><td>{_esc(scope)}</td></tr>"
+            f"<tr><td>Warranty period</td><td>{_esc(period)}</td></tr>"
+            f"<tr><td>Disclaimer</td><td>{_esc(disclaimer)}</td></tr>"
+            f"<tr><td>Remedy</td><td>{_esc(remedy)}</td></tr>"
+            f"<tr><td>Claim notice</td><td>{_esc(claim)}</td></tr>"
+            "</table>"
+        )
+        if review.warranty.issues:
+            parts.append("<ul>")
+            for issue in review.warranty.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No warranty issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1230,6 +1323,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.indemnity.issues:
         items.append(
             f"[indemnity] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.warranty.issues:
+        items.append(
+            f"[warranty] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2045,6 +2143,87 @@ def _indemnity_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _warranty_section(review: FullReview) -> list[str]:
+    """The warranty check as a Markdown section."""
+    report = review.warranty
+    lines = ["## Warranty", ""]
+    kind_labels = {
+        "present": "Warranty clause present",
+        "silent": "No warranty clause",
+    }
+    lines.append(
+        f"Warranty: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No warranty clause found — the contract leaves "
+            "warranties to the background law."
+        )
+        lines.append("")
+        return lines
+    warrantor = {
+        "mutual": "Mutual (each party warrants)",
+        "provider": "Provider only",
+        "client": "Client only",
+        "none": "None stated",
+    }.get(report.warrantor, report.warrantor)
+    lines.append(f"- **Warrantor:** {warrantor}")
+    scope_labels = {
+        "professional_services": "Professional and workmanlike services",
+        "conformance": "Conformance to the specifications",
+        "non_infringement": "Non-infringement",
+        "compliance_with_law": "Compliance with applicable law",
+        "no_malware": "Free from malware",
+        "authority": "Authority to enter into the agreement",
+    }
+    scope = (
+        ", ".join(scope_labels.get(item, item) for item in report.scope)
+        or "None stated"
+    )
+    lines.append(f"- **Express warranties:** {scope}")
+    period = (
+        f"{report.period_as_written} ({report.period_days} days)"
+        if report.period_as_written
+        else "Not stated"
+    )
+    lines.append(f"- **Warranty period:** {period}")
+    disclaimer = {
+        "all": "All warranties disclaimed (as is)",
+        "implied": "Implied warranties disclaimed",
+        "none": "None",
+    }.get(report.disclaimer, report.disclaimer)
+    lines.append(f"- **Disclaimer:** {disclaimer}")
+    remedy = {
+        "repair_replace_refund": "Repair, replace or re-perform, then refund",
+        "repair_replace": "Repair, replace or re-perform",
+        "refund": "Refund",
+        "unstated": "Not stated",
+    }.get(report.remedy, report.remedy)
+    if report.exclusive_remedy:
+        remedy += " (sole and exclusive remedy)"
+    lines.append(f"- **Remedy:** {remedy}")
+    claim = (
+        f"Within {report.claim_notice_days} days after discovery"
+        if report.claim_notice_days is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Claim notice:** {claim}")
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No warranty issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -2149,6 +2328,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_disputes_section(review))
     lines.extend(_ip_section(review))
     lines.extend(_indemnity_section(review))
+    lines.extend(_warranty_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
