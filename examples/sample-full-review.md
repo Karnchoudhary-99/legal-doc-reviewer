@@ -162,6 +162,12 @@ Intellectual property: **No IP clause**
 
 No intellectual property clause found — the contract leaves IP to the background law.
 
+## Indemnity
+
+Indemnity: **No indemnity clause**
+
+No indemnity clause found — the contract leaves indemnity to the background law.
+
 ## Personal data
 
 No personal data found in the contract text.

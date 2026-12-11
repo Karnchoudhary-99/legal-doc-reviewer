@@ -19,7 +19,7 @@ conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
 termination trap, no liability trap, no disputes trap, no IP trap,
-and no PII left in the text.
+no indemnity trap, and no PII left in the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
 aid, not legal advice; every report carries that disclaimer.
@@ -63,6 +63,11 @@ from .force_majeure import (
     ForceMajeureReport,
     check_force_majeure,
     force_majeure_to_dict,
+)
+from .indemnity import (
+    IndemnityReport,
+    check_indemnity,
+    indemnity_to_dict,
 )
 from .ip import IpReport, check_ip, ip_to_dict
 from .liability import (
@@ -158,6 +163,7 @@ class FullReview:
     liability: LiabilityReport = field(default_factory=LiabilityReport)
     disputes: DisputesReport = field(default_factory=DisputesReport)
     ip: IpReport = field(default_factory=IpReport)
+    indemnity: IndemnityReport = field(default_factory=IndemnityReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -171,7 +177,8 @@ class FullReview:
         signed signature block once signing has started, renewal
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
-        disputes traps, IP traps, and PII left in the text. Low-severity
+        disputes traps, IP traps, indemnity traps, and PII left in
+        the text. Low-severity
         findings are noted in the report but do not count as open
         issues — they are polish, not blockers.
         """
@@ -195,6 +202,7 @@ class FullReview:
             + len(self.liability.issues)
             + len(self.disputes.issues)
             + len(self.ip.issues)
+            + len(self.indemnity.issues)
             + len(self.pii)
         )
 
@@ -239,6 +247,7 @@ def run_full_review(
     liability = check_liability(text)
     disputes = check_disputes(text)
     ip = check_ip(text)
+    indemnity = check_indemnity(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -260,6 +269,7 @@ def run_full_review(
         liability=liability,
         disputes=disputes,
         ip=ip,
+        indemnity=indemnity,
         pii=pii,
     )
 
@@ -303,6 +313,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "liability": liability_to_dict(review.liability),
         "disputes": disputes_to_dict(review.disputes),
         "ip": ip_to_dict(review.ip),
+        "indemnity": indemnity_to_dict(review.indemnity),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1044,6 +1055,74 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No intellectual property issues.</p>")
+    parts.append("<h2>Indemnity</h2>")
+    indemnity_labels = {
+        "present": "Indemnity clause present",
+        "silent": "No indemnity clause",
+    }
+    parts.append(
+        f"<p>Indemnity: <strong>"
+        f"{_esc(indemnity_labels.get(review.indemnity.kind, review.indemnity.kind))}"
+        f"</strong></p>"
+    )
+    if review.indemnity.kind == "silent":
+        parts.append(
+            "<p>No indemnity clause found — the "
+            "contract leaves indemnity to the background law.</p>"
+        )
+    else:
+        direction = {
+            "mutual": "Mutual (each party indemnifies the other)",
+            "provider": "One-way (provider indemnifies the client)",
+            "client": "One-way (client indemnifies the provider)",
+            "unclear": "Not stated",
+        }.get(review.indemnity.direction, review.indemnity.direction)
+        scope_labels = {
+            "third_party": "Third-party claims",
+            "ip_infringement": "IP infringement",
+            "breach": "Breach of the agreement",
+            "negligence": "Negligence or wilful misconduct",
+        }
+        scope = (
+            ", ".join(
+                scope_labels.get(item, item) for item in review.indemnity.scope
+            )
+            or "None stated"
+        )
+        cap = {
+            "liability_cap": "Capped at the liability cap",
+            "fixed": "Capped at a fixed sum",
+            "uncapped": "Uncapped",
+            "unstated": "Not stated",
+        }.get(review.indemnity.cap, review.indemnity.cap)
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Direction</td><td>{_esc(direction)}</td></tr>"
+            f"<tr><td>Scope</td><td>{_esc(scope)}</td></tr>"
+            f"<tr><td>Cap</td><td>{_esc(cap)}</td></tr>"
+            "<tr><td>Duty to defend</td><td>"
+            f"{'Yes' if review.indemnity.defense_duty else 'No'}</td></tr>"
+            "<tr><td>Notice required</td><td>"
+            f"{'Yes' if review.indemnity.notice_required else 'No'}</td></tr>"
+            "<tr><td>Cooperation required</td><td>"
+            f"{'Yes' if review.indemnity.cooperation_required else 'No'}</td></tr>"
+            "</table>"
+        )
+        if review.indemnity.issues:
+            parts.append("<ul>")
+            for issue in review.indemnity.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No indemnity issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1146,6 +1225,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.ip.issues:
         items.append(
             f"[ip] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.indemnity.issues:
+        items.append(
+            f"[indemnity] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -1892,6 +1976,75 @@ def _ip_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _indemnity_section(review: FullReview) -> list[str]:
+    """The indemnity check as a Markdown section."""
+    report = review.indemnity
+    lines = ["## Indemnity", ""]
+    kind_labels = {
+        "present": "Indemnity clause present",
+        "silent": "No indemnity clause",
+    }
+    lines.append(
+        f"Indemnity: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No indemnity clause found — the contract leaves "
+            "indemnity to the background law."
+        )
+        lines.append("")
+        return lines
+    direction = {
+        "mutual": "Mutual (each party indemnifies the other)",
+        "provider": "One-way (provider indemnifies the client)",
+        "client": "One-way (client indemnifies the provider)",
+        "unclear": "Not stated",
+    }.get(report.direction, report.direction)
+    lines.append(f"- **Direction:** {direction}")
+    scope_labels = {
+        "third_party": "Third-party claims",
+        "ip_infringement": "IP infringement",
+        "breach": "Breach of the agreement",
+        "negligence": "Negligence or wilful misconduct",
+    }
+    scope = (
+        ", ".join(scope_labels.get(item, item) for item in report.scope)
+        or "None stated"
+    )
+    lines.append(f"- **Scope:** {scope}")
+    cap = {
+        "liability_cap": "Capped at the liability cap",
+        "fixed": "Capped at a fixed sum",
+        "uncapped": "Uncapped",
+        "unstated": "Not stated",
+    }.get(report.cap, report.cap)
+    lines.append(f"- **Cap:** {cap}")
+    lines.append(
+        "- **Duty to defend:** " + ("Yes" if report.defense_duty else "No")
+    )
+    lines.append(
+        "- **Notice required:** " + ("Yes" if report.notice_required else "No")
+    )
+    lines.append(
+        "- **Cooperation required:** "
+        + ("Yes" if report.cooperation_required else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No indemnity issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -1995,6 +2148,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_liability_section(review))
     lines.extend(_disputes_section(review))
     lines.extend(_ip_section(review))
+    lines.extend(_indemnity_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

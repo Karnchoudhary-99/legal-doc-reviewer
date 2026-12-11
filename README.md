@@ -43,6 +43,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Liability cap check (`liability`): the cap in months of fees, the consequential-damages waiver, one-sidedness — unlimited liability, a cap of one month's fees or less, or a one-sided cap is an open issue
 - [x] Governing law and disputes check (`disputes`): the governing law, the mechanism, the arbitration seat and rules, any jury waiver — arbitration with no seat or no rules, a jury waiver, or a disputes clause with no governing law is an open issue
 - [x] Intellectual property check (`ip`): who owns the work product, the licence granted to the client, whether the provider's pre-existing IP is carved out — unclear ownership, the provider keeping the work product, no licence to use it, a licence with no right to modify, a licence that ends at termination, or an assignment with no background-IP carve-out is an open issue
+- [x] Indemnity check (`indemnity`): who indemnifies whom, what the indemnity covers, whether it is capped, whether it carries a duty to defend, notice and cooperation — a one-sided indemnity, an uncapped indemnity, no duty to defend, third-party cover with no IP cover, no notice or cooperation, or a direction that never says which side indemnifies is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -696,14 +697,30 @@ Pace-rule window work, beyond the roadmap:
   work — a client who owns the deliverables needs no permission
   to use them; and a contract with no IP clause says so instead
   of guessing.
+- **Indemnity** — who indemnifies whom (each party, one side
+  only, or never stated), what the indemnity covers (third-party
+  claims, infringement of intellectual property, breach of the
+  agreement, negligence or wilful misconduct), whether it is
+  capped at the liability cap, at a fixed sum, explicitly
+  uncapped, or unstated, and whether it carries a duty to
+  defend, a duty to give notice of a claim, and a duty to
+  cooperate in the defence. Flagged as open issues: a one-sided
+  indemnity, an uncapped indemnity, no duty to defend,
+  third-party cover with no IP cover, no notice or cooperation,
+  and a direction that never says which side indemnifies.
+  Guards: a passing mention of indemnity in an unrelated clause
+  does not count as an indemnity clause; IP cover only matters
+  when third-party claims are in scope; an unstated cap is
+  reported, not flagged; and a contract with no indemnity clause
+  says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
