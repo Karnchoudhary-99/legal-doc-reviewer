@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Warranties
+The services and deliverables are provided "as is" and the provider disclaims all warranties, express or implied, including any implied warranties of merchantability or fitness for a particular purpose.
