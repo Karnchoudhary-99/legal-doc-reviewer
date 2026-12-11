@@ -45,6 +45,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Intellectual property check (`ip`): who owns the work product, the licence granted to the client, whether the provider's pre-existing IP is carved out — unclear ownership, the provider keeping the work product, no licence to use it, a licence with no right to modify, a licence that ends at termination, or an assignment with no background-IP carve-out is an open issue
 - [x] Indemnity check (`indemnity`): who indemnifies whom, what the indemnity covers, whether it is capped, whether it carries a duty to defend, notice and cooperation — a one-sided indemnity, an uncapped indemnity, no duty to defend, third-party cover with no IP cover, no notice or cooperation, or a direction that never says which side indemnifies is an open issue
 - [x] Warranty check (`warranty`): who warrants what, the warranty period, any disclaimer, the remedy for breach, the claim notice window — everything disclaimed as is, nothing promised, a period under 90 days, no remedy, an exclusive remedy with no refund, or a claim window under 15 days is an open issue
+- [x] Data protection check (`data-protection`): controller/processor roles, documented-instructions limit, named security measures, sub-processor consent, breach notice window, data-subject assistance, return or deletion, transfers abroad — no instructions limit, no named security, unrestricted sub-processors, no or slow (over 72 hours) breach notice, no return or deletion, transfers without safeguards, or no assistance is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -78,6 +79,7 @@ legal-doc-reviewer disputes contract.txt --report-md disputes.md
 legal-doc-reviewer ip contract.txt --report-md ip.md
 legal-doc-reviewer indemnity contract.txt --report-md indemnity.md
 legal-doc-reviewer warranty contract.txt --report-md warranty.md
+legal-doc-reviewer data-protection contract.txt --report-md data-protection.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -734,14 +736,36 @@ Pace-rule window work, beyond the roadmap:
   express ones is normal and not flagged; an unstated period
   is reported, not guessed; and a contract with no warranty
   clause says so instead of guessing.
+- **Data protection** — the parties' roles (joint
+  controllers, client as controller and provider as
+  processor, or unstated), whether processing is limited to
+  the controller's documented instructions, the security
+  measures named (encryption, access controls,
+  pseudonymisation, backups, regular testing), the
+  sub-processor terms (prior written consent, notice with a
+  right to object, unrestricted, or unstated), the breach
+  notice duty and its window in hours, help with data-subject
+  requests, return or deletion at the end, transfers abroad
+  and their safeguards, and any audit right. Flagged as open
+  issues: a processor with no instructions limit, no security
+  measures named, unrestricted sub-processors, no breach
+  notice, a breach window over 72 hours, no return or
+  deletion, transfers with no safeguards named, and no
+  data-subject assistance. Guards: a passing mention of data
+  protection in an unrelated clause (or a link to a privacy
+  policy) does not count as a data protection clause; joint
+  controllers need no instructions limit; "without undue
+  delay" with no number is a duty with no stated window, not
+  a slow one; and a contract with no data protection clause
+  says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
