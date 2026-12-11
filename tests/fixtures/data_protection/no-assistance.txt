@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Data Protection
+The client is the controller and the provider is the processor of personal data. The provider shall process personal data only on the documented instructions of the client. The provider shall implement appropriate technical and organisational measures, including encryption of personal data in transit and at rest, access controls, and pseudonymisation where appropriate. The provider shall not engage any sub-processor without the prior written consent of the client. The provider shall notify the client of a personal data breach without undue delay and in any event within 48 hours after becoming aware of it. At the end of the services, the provider shall return or delete all personal data as the client directs. The provider shall not transfer personal data outside the country of origin except under standard contractual clauses. The client may audit the provider's processing of personal data on reasonable notice.
