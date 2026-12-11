@@ -19,7 +19,8 @@ conflicts, no missing clauses, no party left unsigned once signing
 has started, no auto-renewal trap, no assignment trap, no force
 majeure trap, no confidentiality trap, no payment trap, no
 termination trap, no liability trap, no disputes trap, no IP trap,
-no indemnity trap, no warranty trap, and no PII left in
+no indemnity trap, no warranty trap, no data
+protection trap, and no PII left in
 the text.
 Anything else is "Review before signing" — or "Do not sign yet"
 when a high-severity finding is present. The verdict is a review
@@ -50,6 +51,11 @@ from .confidentiality import (
     confidentiality_to_dict,
 )
 from .contract_type import ContractType, detect_contract_type
+from .data_protection import (
+    DataProtectionReport,
+    check_data_protection,
+    data_protection_to_dict,
+)
 from .definitions import (
     DefinedTermsReport,
     check_defined_terms,
@@ -167,6 +173,9 @@ class FullReview:
     ip: IpReport = field(default_factory=IpReport)
     indemnity: IndemnityReport = field(default_factory=IndemnityReport)
     warranty: WarrantyReport = field(default_factory=WarrantyReport)
+    data_protection: DataProtectionReport = field(
+        default_factory=DataProtectionReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -181,6 +190,7 @@ class FullReview:
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
         disputes traps, IP traps, indemnity traps, warranty traps,
+        data protection traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -208,6 +218,7 @@ class FullReview:
             + len(self.ip.issues)
             + len(self.indemnity.issues)
             + len(self.warranty.issues)
+            + len(self.data_protection.issues)
             + len(self.pii)
         )
 
@@ -254,6 +265,7 @@ def run_full_review(
     ip = check_ip(text)
     indemnity = check_indemnity(text)
     warranty = check_warranty(text)
+    data_protection = check_data_protection(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -277,6 +289,7 @@ def run_full_review(
         ip=ip,
         indemnity=indemnity,
         warranty=warranty,
+        data_protection=data_protection,
         pii=pii,
     )
 
@@ -322,6 +335,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         "ip": ip_to_dict(review.ip),
         "indemnity": indemnity_to_dict(review.indemnity),
         "warranty": warranty_to_dict(review.warranty),
+        "data_protection": data_protection_to_dict(
+            review.data_protection
+        ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1216,6 +1232,96 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No warranty issues.</p>")
+    parts.append("<h2>Data protection</h2>")
+    dp_labels = {
+        "present": "Data protection clause present",
+        "silent": "No data protection clause",
+    }
+    parts.append(
+        f"<p>Data protection: <strong>"
+        f"{_esc(dp_labels.get(review.data_protection.kind, review.data_protection.kind))}"
+        f"</strong></p>"
+    )
+    if review.data_protection.kind == "silent":
+        parts.append(
+            "<p>No data protection clause found — the "
+            "contract does not deal with personal data.</p>"
+        )
+    else:
+        dp = review.data_protection
+        roles = {
+            "joint_controllers": "Joint controllers",
+            "controller_processor": "Client is controller, provider is processor",
+            "processor": "Processor (controller not named)",
+            "controller": "Controller (processor not named)",
+            "unstated": "Not stated",
+        }.get(dp.roles, dp.roles)
+        security_labels = {
+            "encryption": "Encryption",
+            "access_controls": "Access controls",
+            "pseudonymisation": "Pseudonymisation",
+            "backups": "Backups",
+            "regular_testing": "Regular testing",
+        }
+        security = (
+            ", ".join(
+                security_labels.get(item, item)
+                for item in dp.security_measures
+            )
+            or "None named"
+        )
+        subprocessors = {
+            "unrestricted": "Unrestricted (no consent needed)",
+            "consent_required": "Prior written consent required",
+            "notice_objection": "Notice with a right to object",
+            "unstated": "Not stated",
+        }.get(dp.subprocessors, dp.subprocessors)
+        if dp.breach_notice and dp.breach_notice_hours is not None:
+            breach = f"Yes, within {dp.breach_notice_hours} hours"
+        elif dp.breach_notice:
+            breach = "Yes, no window stated"
+        else:
+            breach = "No"
+        if dp.transfers_mentioned:
+            transfers = (
+                "Mentioned, with safeguards"
+                if dp.transfer_safeguards
+                else "Mentioned, no safeguards named"
+            )
+        else:
+            transfers = "Not mentioned"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Roles</td><td>{_esc(roles)}</td></tr>"
+            "<tr><td>Documented instructions only</td><td>"
+            f"{'Yes' if dp.instructions_only else 'No'}</td></tr>"
+            f"<tr><td>Security measures</td><td>{_esc(security)}</td></tr>"
+            f"<tr><td>Sub-processors</td><td>{_esc(subprocessors)}</td></tr>"
+            f"<tr><td>Breach notice</td><td>{_esc(breach)}</td></tr>"
+            "<tr><td>Data-subject assistance</td><td>"
+            f"{'Yes' if dp.data_subject_assistance else 'No'}</td></tr>"
+            "<tr><td>Return or delete at the end</td><td>"
+            f"{'Yes' if dp.return_or_delete else 'No'}</td></tr>"
+            f"<tr><td>Transfers abroad</td><td>{_esc(transfers)}</td></tr>"
+            "<tr><td>Audit right</td><td>"
+            f"{'Yes' if dp.audit_right else 'No'}</td></tr>"
+            "</table>"
+        )
+        if dp.issues:
+            parts.append("<ul>")
+            for issue in dp.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No data protection issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1328,6 +1434,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.warranty.issues:
         items.append(
             f"[warranty] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.data_protection.issues:
+        items.append(
+            f"[data-protection] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2224,6 +2335,103 @@ def _warranty_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _data_protection_section(review: FullReview) -> list[str]:
+    """The data protection check as a Markdown section."""
+    report = review.data_protection
+    lines = ["## Data protection", ""]
+    kind_labels = {
+        "present": "Data protection clause present",
+        "silent": "No data protection clause",
+    }
+    lines.append(
+        f"Data protection: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No data protection clause found — the contract "
+            "does not deal with personal data."
+        )
+        lines.append("")
+        return lines
+    roles = {
+        "joint_controllers": "Joint controllers",
+        "controller_processor": "Client is controller, provider is processor",
+        "processor": "Processor (controller not named)",
+        "controller": "Controller (processor not named)",
+        "unstated": "Not stated",
+    }.get(report.roles, report.roles)
+    lines.append(f"- **Roles:** {roles}")
+    lines.append(
+        "- **Documented instructions only:** "
+        + ("Yes" if report.instructions_only else "No")
+    )
+    security_labels = {
+        "encryption": "Encryption",
+        "access_controls": "Access controls",
+        "pseudonymisation": "Pseudonymisation",
+        "backups": "Backups",
+        "regular_testing": "Regular testing",
+    }
+    security = (
+        ", ".join(
+            security_labels.get(item, item)
+            for item in report.security_measures
+        )
+        or "None named"
+    )
+    lines.append(f"- **Security measures:** {security}")
+    subprocessors = {
+        "unrestricted": "Unrestricted (no consent needed)",
+        "consent_required": "Prior written consent required",
+        "notice_objection": "Notice with a right to object",
+        "unstated": "Not stated",
+    }.get(report.subprocessors, report.subprocessors)
+    lines.append(f"- **Sub-processors:** {subprocessors}")
+    if report.breach_notice and report.breach_notice_hours is not None:
+        breach = f"Yes, within {report.breach_notice_hours} hours"
+    elif report.breach_notice:
+        breach = "Yes, no window stated"
+    else:
+        breach = "No"
+    lines.append(f"- **Breach notice:** {breach}")
+    lines.append(
+        "- **Data-subject assistance:** "
+        + ("Yes" if report.data_subject_assistance else "No")
+    )
+    lines.append(
+        "- **Return or delete at the end:** "
+        + ("Yes" if report.return_or_delete else "No")
+    )
+    if report.transfers_mentioned:
+        transfers = (
+            "Mentioned, with safeguards"
+            if report.transfer_safeguards
+            else "Mentioned, no safeguards named"
+        )
+    else:
+        transfers = "Not mentioned"
+    lines.append(f"- **Transfers abroad:** {transfers}")
+    lines.append(
+        "- **Audit right:** " + ("Yes" if report.audit_right else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No data protection issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -2329,6 +2537,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_ip_section(review))
     lines.extend(_indemnity_section(review))
     lines.extend(_warranty_section(review))
+    lines.extend(_data_protection_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
