@@ -180,6 +180,12 @@ Data protection: **No data protection clause**
 
 No data protection clause found — the contract does not deal with personal data.
 
+## Insurance
+
+Insurance: **No insurance clause**
+
+No insurance clause found — the contract does not require any party to carry insurance.
+
 ## Personal data
 
 No personal data found in the contract text.
