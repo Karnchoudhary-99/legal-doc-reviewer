@@ -60,6 +60,11 @@ from .full_review import (
     run_full_review,
 )
 from .ical import render_calendar
+from .indemnity import (
+    check_indemnity,
+    render_indemnity_json,
+    render_indemnity_markdown,
+)
 from .ingest import UnsupportedFormatError, load_text
 from .ip import check_ip, render_ip_json, render_ip_markdown
 from .liability import (
@@ -724,6 +729,37 @@ def _cmd_disputes(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_disputes_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_indemnity(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_indemnity(text)
+
+    if as_json:
+        print(render_indemnity_json(report))
+    else:
+        print(render_indemnity_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_indemnity_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_indemnity_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1541,6 +1577,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the IP report as JSON to PATH.",
     )
 
+    indemnity_cmd = sub.add_parser(
+        "indemnity",
+        help="Check a contract's indemnity terms: who indemnifies "
+        "whom, what the indemnity covers, whether it is capped, "
+        "and whether it carries a duty to defend, notice and "
+        "cooperation.",
+    )
+    indemnity_cmd.add_argument("file", type=Path, help="Contract file.")
+    indemnity_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the indemnity report as JSON instead of text.",
+    )
+    indemnity_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the indemnity report as Markdown to PATH.",
+    )
+    indemnity_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the indemnity report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1843,6 +1900,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_ip(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "indemnity":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_indemnity(
             args.file,
             args.as_json,
             args.report_md,
