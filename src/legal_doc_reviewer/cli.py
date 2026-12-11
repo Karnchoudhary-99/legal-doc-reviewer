@@ -19,6 +19,11 @@ from .assignment import (
 from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
+from .data_protection import (
+    check_data_protection,
+    render_data_protection_json,
+    render_data_protection_markdown,
+)
 from .config import ConfigError, load_config
 from .conflicts import (
     check_conflicts,
@@ -796,6 +801,37 @@ def _cmd_warranty(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_warranty_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_data_protection(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_data_protection(text)
+
+    if as_json:
+        print(render_data_protection_json(report))
+    else:
+        print(render_data_protection_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_data_protection_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_data_protection_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1654,6 +1690,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the warranty report as JSON to PATH.",
     )
 
+    data_protection_cmd = sub.add_parser(
+        "data-protection",
+        help="Check a contract's data protection terms: roles, "
+        "documented instructions, security measures, "
+        "sub-processors, breach notice, return or deletion "
+        "and transfers abroad.",
+    )
+    data_protection_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    data_protection_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the data protection report as JSON instead of text.",
+    )
+    data_protection_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the data protection report as Markdown to PATH.",
+    )
+    data_protection_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the data protection report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -1976,6 +2035,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_warranty(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "data-protection":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_data_protection(
             args.file,
             args.as_json,
             args.report_md,

@@ -174,6 +174,12 @@ Warranty: **No warranty clause**
 
 No warranty clause found — the contract leaves warranties to the background law.
 
+## Data protection
+
+Data protection: **No data protection clause**
+
+No data protection clause found — the contract does not deal with personal data.
+
 ## Personal data
 
 No personal data found in the contract text.
