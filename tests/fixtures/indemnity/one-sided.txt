@@ -6,4 +6,4 @@ This agreement is entered into between Acme Corp and Beta Ltd.
 Beta shall provide the consulting services.
 
 2. Indemnity
-Beta shall indemnify, defend and hold harmless Acme against third-party claims arising from breach of this agreement, negligence or wilful misconduct, or infringement of any intellectual property right, subject to the liability cap. Acme shall promptly notify Beta of any claim and cooperate and provide reasonable assistance in the defence of the claim.
+The provider shall indemnify, defend and hold harmless the client against third-party claims arising from breach of this agreement, negligence or wilful misconduct, or infringement of any intellectual property right, subject to the liability cap. The client shall promptly notify the provider of any claim and cooperate and provide reasonable assistance in the defence of the claim.
