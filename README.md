@@ -46,6 +46,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Indemnity check (`indemnity`): who indemnifies whom, what the indemnity covers, whether it is capped, whether it carries a duty to defend, notice and cooperation — a one-sided indemnity, an uncapped indemnity, no duty to defend, third-party cover with no IP cover, no notice or cooperation, or a direction that never says which side indemnifies is an open issue
 - [x] Warranty check (`warranty`): who warrants what, the warranty period, any disclaimer, the remedy for breach, the claim notice window — everything disclaimed as is, nothing promised, a period under 90 days, no remedy, an exclusive remedy with no refund, or a claim window under 15 days is an open issue
 - [x] Data protection check (`data-protection`): controller/processor roles, documented-instructions limit, named security measures, sub-processor consent, breach notice window, data-subject assistance, return or deletion, transfers abroad — no instructions limit, no named security, unrestricted sub-processors, no or slow (over 72 hours) breach notice, no return or deletion, transfers without safeguards, or no assistance is an open issue
+- [x] Insurance check (`insurance`): coverage types, minimum limits, certificate of insurance, additional insured, cancellation notice, tail coverage, self-insurance — no types named, no or low (under 1,000,000) minimum limit, no certificate, client not an additional insured, no or short (under 30 days) cancellation notice, self-insurance in lieu of cover, or claims-made cover with no post-termination tail is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -80,6 +81,7 @@ legal-doc-reviewer ip contract.txt --report-md ip.md
 legal-doc-reviewer indemnity contract.txt --report-md indemnity.md
 legal-doc-reviewer warranty contract.txt --report-md warranty.md
 legal-doc-reviewer data-protection contract.txt --report-md data-protection.md
+legal-doc-reviewer insurance contract.txt --report-md insurance.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 

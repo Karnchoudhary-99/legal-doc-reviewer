@@ -76,6 +76,11 @@ from .indemnity import (
     check_indemnity,
     indemnity_to_dict,
 )
+from .insurance import (
+    InsuranceReport,
+    check_insurance,
+    insurance_to_dict,
+)
 from .ip import IpReport, check_ip, ip_to_dict
 from .liability import (
     LiabilityReport,
@@ -176,6 +181,7 @@ class FullReview:
     data_protection: DataProtectionReport = field(
         default_factory=DataProtectionReport
     )
+    insurance: InsuranceReport = field(default_factory=InsuranceReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -190,7 +196,7 @@ class FullReview:
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
         disputes traps, IP traps, indemnity traps, warranty traps,
-        data protection traps,
+        data protection traps, insurance traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -219,6 +225,7 @@ class FullReview:
             + len(self.indemnity.issues)
             + len(self.warranty.issues)
             + len(self.data_protection.issues)
+            + len(self.insurance.issues)
             + len(self.pii)
         )
 
@@ -266,6 +273,7 @@ def run_full_review(
     indemnity = check_indemnity(text)
     warranty = check_warranty(text)
     data_protection = check_data_protection(text)
+    insurance = check_insurance(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -290,6 +298,7 @@ def run_full_review(
         indemnity=indemnity,
         warranty=warranty,
         data_protection=data_protection,
+        insurance=insurance,
         pii=pii,
     )
 
@@ -338,6 +347,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "data_protection": data_protection_to_dict(
             review.data_protection
         ),
+        "insurance": insurance_to_dict(review.insurance),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1322,6 +1332,85 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No data protection issues.</p>")
+    parts.append("<h2>Insurance</h2>")
+    ins_labels = {
+        "present": "Insurance clause present",
+        "silent": "No insurance clause",
+    }
+    parts.append(
+        f"<p>Insurance: <strong>"
+        f"{_esc(ins_labels.get(review.insurance.kind, review.insurance.kind))}"
+        f"</strong></p>"
+    )
+    if review.insurance.kind == "silent":
+        parts.append(
+            "<p>No insurance clause found — the contract "
+            "does not require any party to carry insurance.</p>"
+        )
+    else:
+        ins = review.insurance
+        coverage_labels = {
+            "general_liability": "General liability",
+            "professional_liability": "Professional liability",
+            "cyber": "Cyber liability",
+            "workers_compensation": "Workers' compensation",
+            "automobile": "Automobile liability",
+            "property": "Property",
+        }
+        coverage = (
+            ", ".join(
+                coverage_labels.get(item, item)
+                for item in ins.coverage_types
+            )
+            or "None named"
+        )
+        limit = (
+            f"{ins.minimum_limit:,}"
+            if ins.minimum_limit is not None
+            else "Not stated"
+        )
+        cancellation = (
+            f"{ins.cancellation_notice_days} days"
+            if ins.cancellation_notice_days is not None
+            else "Not stated"
+        )
+        tail = (
+            f"{ins.tail_months} months after termination"
+            if ins.tail_months is not None
+            else "Not stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Coverage types</td><td>{_esc(coverage)}</td></tr>"
+            f"<tr><td>Minimum limit</td><td>{_esc(limit)}</td></tr>"
+            "<tr><td>Certificate of insurance</td><td>"
+            f"{'Yes' if ins.certificate else 'No'}</td></tr>"
+            "<tr><td>Client named as additional insured</td><td>"
+            f"{'Yes' if ins.additional_insured else 'No'}</td></tr>"
+            "<tr><td>Waiver of subrogation</td><td>"
+            f"{'Yes' if ins.waiver_of_subrogation else 'No'}</td></tr>"
+            "<tr><td>Cancellation notice</td><td>"
+            f"{_esc(cancellation)}</td></tr>"
+            f"<tr><td>Tail coverage</td><td>{_esc(tail)}</td></tr>"
+            "<tr><td>Self-insurance allowed</td><td>"
+            f"{'Yes' if ins.self_insurance_allowed else 'No'}</td></tr>"
+            "</table>"
+        )
+        if ins.issues:
+            parts.append("<ul>")
+            for issue in ins.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No insurance issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1439,6 +1528,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.data_protection.issues:
         items.append(
             f"[data-protection] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.insurance.issues:
+        items.append(
+            f"[insurance] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2432,6 +2526,92 @@ def _data_protection_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _insurance_section(review: FullReview) -> list[str]:
+    """The insurance check as a Markdown section."""
+    report = review.insurance
+    lines = ["## Insurance", ""]
+    kind_labels = {
+        "present": "Insurance clause present",
+        "silent": "No insurance clause",
+    }
+    lines.append(
+        f"Insurance: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No insurance clause found — the contract does "
+            "not require any party to carry insurance."
+        )
+        lines.append("")
+        return lines
+    coverage_labels = {
+        "general_liability": "General liability",
+        "professional_liability": "Professional liability",
+        "cyber": "Cyber liability",
+        "workers_compensation": "Workers' compensation",
+        "automobile": "Automobile liability",
+        "property": "Property",
+    }
+    coverage = (
+        ", ".join(
+            coverage_labels.get(item, item)
+            for item in report.coverage_types
+        )
+        or "None named"
+    )
+    lines.append(f"- **Coverage types:** {coverage}")
+    limit = (
+        f"{report.minimum_limit:,}"
+        if report.minimum_limit is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Minimum limit:** {limit}")
+    lines.append(
+        "- **Certificate of insurance:** "
+        + ("Yes" if report.certificate else "No")
+    )
+    lines.append(
+        "- **Client named as additional insured:** "
+        + ("Yes" if report.additional_insured else "No")
+    )
+    lines.append(
+        "- **Waiver of subrogation:** "
+        + ("Yes" if report.waiver_of_subrogation else "No")
+    )
+    cancellation = (
+        f"{report.cancellation_notice_days} days"
+        if report.cancellation_notice_days is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Cancellation notice:** {cancellation}")
+    tail = (
+        f"{report.tail_months} months after termination"
+        if report.tail_months is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Tail coverage:** {tail}")
+    lines.append(
+        "- **Self-insurance allowed:** "
+        + ("Yes" if report.self_insurance_allowed else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No insurance issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -2538,6 +2718,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_indemnity_section(review))
     lines.extend(_warranty_section(review))
     lines.extend(_data_protection_section(review))
+    lines.extend(_insurance_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
