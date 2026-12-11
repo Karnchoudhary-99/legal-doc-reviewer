@@ -1,0 +1,10 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Data protection
+The client may audit the provider's processing of personal data on reasonable notice.
+

@@ -49,6 +49,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Insurance check (`insurance`): coverage types, minimum limits, certificate of insurance, additional insured, cancellation notice, tail coverage, self-insurance — no types named, no or low (under 1,000,000) minimum limit, no certificate, client not an additional insured, no or short (under 30 days) cancellation notice, self-insurance in lieu of cover, or claims-made cover with no post-termination tail is an open issue
 - [x] Notices check (`notices`): writing requirement, delivery methods, notice addresses, deemed receipt, email confirmation, address-change mechanism — oral notices, no writing requirement, no methods, no addresses, no deemed-receipt rule, deemed received when sent, email with no confirmation, email ruled invalid, no way to update an address, or fax as the only method is an open issue
 - [x] Non-solicitation check (`non-solicitation`): direction, who is off limits, duration, hiring coverage, carve-outs — one-sided, direction unclear, no duration, over 24 months, no general-advertising carve-out, a hiring ban with no unsolicited route, or every employee covered is an open issue
+- [x] Audit rights check (`audit-rights`): scope, notice period, frequency cap, business-hours limit, auditor confidentiality, cost allocation and underpayment threshold, lookback — no or short (under 5 days) notice, no frequency limit, no confidentiality, the audited party paying, a threshold over 10%, no or long (over 3 years) lookback, or unbounded premises/systems access is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -86,6 +87,7 @@ legal-doc-reviewer data-protection contract.txt --report-md data-protection.md
 legal-doc-reviewer insurance contract.txt --report-md insurance.md
 legal-doc-reviewer notices contract.txt --report-md notices.md
 legal-doc-reviewer non-solicitation contract.txt --report-md non-solicitation.md
+legal-doc-reviewer audit-rights contract.txt --report-md audit-rights.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -796,14 +798,34 @@ Pace-rule window work, beyond the roadmap:
   is not either, a search-firm restriction is not a
   carve-out, and a contract with no non-solicitation clause
   says so instead of guessing.
+- **Audit rights** — what the audit may reach (books and
+  records, systems, premises, personnel, subcontractors),
+  the notice period as written, how often audits may run,
+  whether access is confined to business hours, whether
+  the auditor is bound by confidentiality, whether an
+  independent auditor is required, who bears the cost and
+  the underpayment threshold that shifts it, and how far
+  back the audit may reach. Flagged as open issues: no
+  notice period stated (a promise of "reasonable notice"
+  is a duty with no period, not a number), notice under
+  five days, no frequency limit ("at any time" makes it
+  explicit), no confidentiality, the audited party bearing
+  the cost of every audit, an underpayment threshold over
+  ten percent, no lookback limit, a lookback over three
+  years, and premises or systems access with no
+  business-hours limit. Guards: audited financial
+  statements a party prepares about itself are not this
+  clause, auditing the processing of personal data belongs
+  to the data protection check, and a contract with no
+  audit clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open

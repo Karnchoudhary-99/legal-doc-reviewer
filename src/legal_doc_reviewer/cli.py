@@ -16,6 +16,11 @@ from .assignment import (
     render_assignment_json,
     render_assignment_markdown,
 )
+from .audit_rights import (
+    check_audit_rights,
+    render_audit_rights_json,
+    render_audit_rights_markdown,
+)
 from .batch import review_directory
 from .clauses import split_clauses
 from .custom_rules import CustomRuleError, load_custom_rules
@@ -940,6 +945,37 @@ def _cmd_non_solicitation(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_non_solicitation_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_audit_rights(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_audit_rights(text)
+
+    if as_json:
+        print(render_audit_rights_json(report))
+    else:
+        print(render_audit_rights_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_audit_rights_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_audit_rights_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1889,6 +1925,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the non-solicitation report as JSON to PATH.",
     )
 
+    audit_rights_cmd = sub.add_parser(
+        "audit-rights",
+        help="Check a contract's audit clause: scope, notice, "
+        "frequency, cost, confidentiality and lookback.",
+    )
+    audit_rights_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    audit_rights_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the audit rights report as JSON instead of text.",
+    )
+    audit_rights_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the audit rights report as Markdown to PATH.",
+    )
+    audit_rights_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the audit rights report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2251,6 +2308,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_non_solicitation(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "audit-rights":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_audit_rights(
             args.file,
             args.as_json,
             args.report_md,

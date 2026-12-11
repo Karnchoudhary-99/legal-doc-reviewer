@@ -198,6 +198,12 @@ Non-solicitation: **No non-solicitation clause**
 
 No non-solicitation clause found — the contract does not restrict either party from soliciting the other party's people or customers.
 
+## Audit rights
+
+Audit rights: **No audit clause**
+
+No audit clause found — the contract grants neither party a right to audit the other's books or records.
+
 ## Personal data
 
 No personal data found in the contract text.
