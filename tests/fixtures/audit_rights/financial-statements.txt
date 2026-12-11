@@ -1,0 +1,10 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Reporting
+The provider shall deliver its audited financial statements within ninety days after each financial year.
+

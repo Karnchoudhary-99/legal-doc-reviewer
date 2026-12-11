@@ -1,0 +1,10 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Audit
+The client may, on ten (10) business days' prior written notice and no more than once per calendar year, audit the provider's books and records relating to the fees for the preceding two (2) years, during normal business hours at the provider's premises. The audit shall be conducted by an independent auditor, who may make copies of the records inspected. The client shall bear the cost of the audit unless the audit reveals an underpayment of more than 5 percent, in which case the provider shall reimburse the reasonable cost of the audit.
+
