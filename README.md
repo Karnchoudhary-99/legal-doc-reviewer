@@ -47,6 +47,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Warranty check (`warranty`): who warrants what, the warranty period, any disclaimer, the remedy for breach, the claim notice window — everything disclaimed as is, nothing promised, a period under 90 days, no remedy, an exclusive remedy with no refund, or a claim window under 15 days is an open issue
 - [x] Data protection check (`data-protection`): controller/processor roles, documented-instructions limit, named security measures, sub-processor consent, breach notice window, data-subject assistance, return or deletion, transfers abroad — no instructions limit, no named security, unrestricted sub-processors, no or slow (over 72 hours) breach notice, no return or deletion, transfers without safeguards, or no assistance is an open issue
 - [x] Insurance check (`insurance`): coverage types, minimum limits, certificate of insurance, additional insured, cancellation notice, tail coverage, self-insurance — no types named, no or low (under 1,000,000) minimum limit, no certificate, client not an additional insured, no or short (under 30 days) cancellation notice, self-insurance in lieu of cover, or claims-made cover with no post-termination tail is an open issue
+- [x] Notices check (`notices`): writing requirement, delivery methods, notice addresses, deemed receipt, email confirmation, address-change mechanism — oral notices, no writing requirement, no methods, no addresses, no deemed-receipt rule, deemed received when sent, email with no confirmation, email ruled invalid, no way to update an address, or fax as the only method is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -82,6 +83,7 @@ legal-doc-reviewer indemnity contract.txt --report-md indemnity.md
 legal-doc-reviewer warranty contract.txt --report-md warranty.md
 legal-doc-reviewer data-protection contract.txt --report-md data-protection.md
 legal-doc-reviewer insurance contract.txt --report-md insurance.md
+legal-doc-reviewer notices contract.txt --report-md notices.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -760,14 +762,30 @@ Pace-rule window work, beyond the roadmap:
   delay" with no number is a duty with no stated window, not
   a slow one; and a contract with no data protection clause
   says so instead of guessing.
+- **Notices** — whether notices must be in writing, the
+  delivery methods permitted (personal delivery, courier,
+  registered mail, post, email, fax, portal), whether notice
+  addresses are stated, the deemed-receipt rule, whether
+  email receipt is pinned down by a confirmation requirement,
+  and how a party updates its address. Flagged as open
+  issues: oral notices allowed, no writing requirement, no
+  delivery methods, no notice addresses, no deemed-receipt
+  rule, a notice deemed received when sent whether or not it
+  arrives, email permitted with no confirmation, email
+  expressly ruled invalid, no address-change mechanism, and
+  fax as the only method. Guards: a termination clause that
+  merely sets a notice period is not a notices clause, and
+  negations are read as negations ("notice by email shall not
+  be valid" does not list email as a method); a contract with
+  no notices clause says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
