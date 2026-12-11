@@ -40,7 +40,10 @@ Guards keep the check honest:
   when its heading names notices, or its body governs notices
   generally ("all notices under this agreement …", "a notice
   is deemed received …"). "Either party may terminate on 90
-  days' written notice" is a termination clause, not this one.
+  days' written notice" is a termination clause, not this one,
+  and neither is a lone direction inside another clause
+  ("notices under this agreement shall be sent to the London
+  office") — that states a destination, not the notices terms.
 * *Negations are read as negations.* "Notice by email shall
   not be valid" does not list email as a method, and "oral
   notices are not effective" does not allow oral notices.
@@ -292,22 +295,23 @@ def _is_notices_topic(heading: str, body: str) -> bool:
     """Whether a clause is the notices clause.
 
     A heading that names notices always counts. Otherwise the
-    body must govern notices generally — "all notices under
-    this agreement", a deemed-receipt rule, a notice address.
-    A termination clause that merely sets a notice period
-    ("terminate on 90 days' written notice") does not count.
+    body must govern notices generally — "all notices", a
+    writing requirement, a deemed-receipt rule, a notice
+    address. A termination clause that merely sets a notice
+    period ("terminate on 90 days' written notice") does not
+    count, and neither does a lone direction inside another
+    clause ("notices under this agreement shall be sent to
+    the London office").
     """
     if re.search(r"\bnotices?\b", heading.lower()):
         return True
     text = body.lower()
     return bool(
         re.search(r"\ball notices\b", text)
-        or re.search(r"\bnotices under this\b", text)
         or re.search(r"deemed (?:to have been |to be )?received", text)
         or re.search(r"\bnotice address\b", text)
         or re.search(
-            r"\bnotices? (?:must|shall|will) be "
-            r"(?:in writing|given|delivered|sent)\b",
+            r"\bnotices? (?:must|shall|will) be in writing\b",
             text,
         )
     )

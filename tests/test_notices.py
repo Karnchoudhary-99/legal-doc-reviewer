@@ -154,3 +154,17 @@ def test_markdown_rendering():
 def test_markdown_silent():
     md = render_notices_markdown(_check("passing-mention.txt"))
     assert "No notices clause found" in md
+
+
+def test_lone_direction_in_other_clause_is_silent():
+    # A destination stated inside a disputes clause is not a
+    # notices clause — it states where, not the notices terms.
+    text = (
+        "1. Governing Law and Disputes\n"
+        "Any dispute shall be resolved by binding arbitration. "
+        "Notices under this agreement shall be sent to the "
+        "London office.\n"
+    )
+    report = check_notices(text)
+    assert report.kind == "silent"
+    assert report.issues == ()
