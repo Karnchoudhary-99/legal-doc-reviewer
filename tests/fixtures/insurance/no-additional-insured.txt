@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Insurance
+The provider shall maintain commercial general liability insurance with limits of not less than $2,000,000 per occurrence, professional liability insurance with limits of not less than $2,000,000 per claim, and cyber liability insurance with limits of not less than $1,000,000 in the aggregate. The provider shall furnish a certificate of insurance to the client on request and on each renewal. The provider shall obtain a waiver of subrogation in favour of the client. The provider shall give the client at least 30 days' notice of cancellation or material change of any policy. The provider shall maintain the professional liability and cyber liability coverage for 24 months after termination of this agreement.
