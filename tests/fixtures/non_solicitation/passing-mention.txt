@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services and may solicit feedback from employees of the client. The provider shall not solicit bids from suppliers.
+
+2. Non-compete
+The provider shall not compete with the client or engage in a competing business for 12 months following termination.

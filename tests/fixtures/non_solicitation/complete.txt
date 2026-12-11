@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Non-solicitation
+Neither party shall, during the term and for 12 months following termination, directly or indirectly solicit for employment any employee of the other party who was involved in the services. This clause does not prevent general advertising, the use of search firms not targeted at the other party, or hiring a person who responds to a general advertisement or makes an unsolicited application.

@@ -92,6 +92,11 @@ from .missing import (
     check_missing_clauses,
     missing_to_dict,
 )
+from .non_solicitation import (
+    NonSolicitationReport,
+    check_non_solicitation,
+    non_solicitation_to_dict,
+)
 from .notices import NoticesReport, check_notices, notices_to_dict
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
@@ -184,6 +189,9 @@ class FullReview:
     )
     insurance: InsuranceReport = field(default_factory=InsuranceReport)
     notices: NoticesReport = field(default_factory=NoticesReport)
+    non_solicitation: NonSolicitationReport = field(
+        default_factory=NonSolicitationReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -199,6 +207,7 @@ class FullReview:
         traps, payment traps, termination traps, liability traps,
         disputes traps, IP traps, indemnity traps, warranty traps,
         data protection traps, insurance traps, notices traps,
+        non-solicitation traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -229,6 +238,7 @@ class FullReview:
             + len(self.data_protection.issues)
             + len(self.insurance.issues)
             + len(self.notices.issues)
+            + len(self.non_solicitation.issues)
             + len(self.pii)
         )
 
@@ -278,6 +288,7 @@ def run_full_review(
     data_protection = check_data_protection(text)
     insurance = check_insurance(text)
     notices = check_notices(text)
+    non_solicitation = check_non_solicitation(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -304,6 +315,7 @@ def run_full_review(
         data_protection=data_protection,
         insurance=insurance,
         notices=notices,
+        non_solicitation=non_solicitation,
         pii=pii,
     )
 
@@ -354,6 +366,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         ),
         "insurance": insurance_to_dict(review.insurance),
         "notices": notices_to_dict(review.notices),
+        "non_solicitation": non_solicitation_to_dict(
+            review.non_solicitation
+        ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1486,6 +1501,88 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No notices issues.</p>")
+    parts.append("<h2>Non-solicitation</h2>")
+    ns_labels = {
+        "present": "Non-solicitation clause present",
+        "silent": "No non-solicitation clause",
+    }
+    parts.append(
+        "<p>Non-solicitation: <strong>"
+        f"{_esc(ns_labels.get(review.non_solicitation.kind, review.non_solicitation.kind))}"
+        "</strong></p>"
+    )
+    if review.non_solicitation.kind == "silent":
+        parts.append(
+            "<p>No non-solicitation clause found — the contract "
+            "does not restrict either party from soliciting "
+            "the other party's people or customers.</p>"
+        )
+    else:
+        nsr = review.non_solicitation
+        direction_labels = {
+            "mutual": "Mutual",
+            "one_way": "One-way",
+            "unclear": "Unclear",
+        }
+        restricted_labels = {
+            "employees": "Employees",
+            "contractors": "Contractors",
+            "customers": "Customers",
+            "suppliers": "Suppliers",
+        }
+        restricted = (
+            ", ".join(
+                restricted_labels.get(item, item)
+                for item in nsr.restricted
+            )
+            or "None named"
+        )
+        duration = nsr.duration_as_written or "Not stated"
+        if nsr.duration_months is not None:
+            duration += f" ({nsr.duration_months} months)"
+        carve_out_labels = {
+            "general_advertising": "General advertising",
+            "search_firms": "Search firms",
+            "unsolicited": "Unsolicited applications",
+            "former_employees": "Former employees",
+            "consent": "Prior consent",
+        }
+        carve_outs = (
+            ", ".join(
+                carve_out_labels.get(item, item)
+                for item in nsr.carve_outs
+            )
+            or "None stated"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Direction</td><td>"
+            f"{_esc(direction_labels.get(nsr.direction, nsr.direction))}"
+            "</td></tr>"
+            f"<tr><td>Off limits</td><td>{_esc(restricted)}</td></tr>"
+            f"<tr><td>Duration</td><td>{_esc(duration)}</td></tr>"
+            "<tr><td>Bars hiring itself</td><td>"
+            f"{'Yes' if nsr.covers_hiring else 'No'}</td></tr>"
+            "<tr><td>Covers indirect solicitation</td><td>"
+            f"{'Yes' if nsr.indirect else 'No'}</td></tr>"
+            f"<tr><td>Carve-outs</td><td>{_esc(carve_outs)}</td></tr>"
+            "</table>"
+        )
+        if nsr.issues:
+            parts.append("<ul>")
+            for issue in nsr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No non-solicitation issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1613,6 +1710,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.notices.issues:
         items.append(
             f"[notices] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.non_solicitation.issues:
+        items.append(
+            f"[non-solicitation] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2776,6 +2878,95 @@ def _notices_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _non_solicitation_section(review: FullReview) -> list[str]:
+    """The non-solicitation check as a Markdown section."""
+    report = review.non_solicitation
+    lines = ["## Non-solicitation", ""]
+    kind_labels = {
+        "present": "Non-solicitation clause present",
+        "silent": "No non-solicitation clause",
+    }
+    lines.append(
+        "Non-solicitation: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No non-solicitation clause found — the contract "
+            "does not restrict either party from soliciting "
+            "the other party's people or customers."
+        )
+        lines.append("")
+        return lines
+    direction_labels = {
+        "mutual": "Mutual",
+        "one_way": "One-way",
+        "unclear": "Unclear",
+    }
+    lines.append(
+        "- **Direction:** "
+        + direction_labels.get(report.direction, report.direction)
+    )
+    restricted_labels = {
+        "employees": "Employees",
+        "contractors": "Contractors",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+    }
+    restricted = (
+        ", ".join(
+            restricted_labels.get(item, item)
+            for item in report.restricted
+        )
+        or "None named"
+    )
+    lines.append(f"- **Off limits:** {restricted}")
+    duration = report.duration_as_written or "Not stated"
+    if report.duration_months is not None:
+        duration += f" ({report.duration_months} months)"
+    lines.append(f"- **Duration:** {duration}")
+    lines.append(
+        "- **Bars hiring itself:** "
+        + ("Yes" if report.covers_hiring else "No")
+    )
+    lines.append(
+        "- **Covers indirect solicitation:** "
+        + ("Yes" if report.indirect else "No")
+    )
+    carve_out_labels = {
+        "general_advertising": "General advertising",
+        "search_firms": "Search firms",
+        "unsolicited": "Unsolicited applications",
+        "former_employees": "Former employees",
+        "consent": "Prior consent",
+    }
+    carve_outs = (
+        ", ".join(
+            carve_out_labels.get(item, item)
+            for item in report.carve_outs
+        )
+        or "None stated"
+    )
+    lines.append(f"- **Carve-outs:** {carve_outs}")
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No non-solicitation issues — nothing here traps "
+            "the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -2884,6 +3075,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_data_protection_section(review))
     lines.extend(_insurance_section(review))
     lines.extend(_notices_section(review))
+    lines.extend(_non_solicitation_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

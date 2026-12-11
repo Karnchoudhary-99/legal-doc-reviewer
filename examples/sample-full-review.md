@@ -192,6 +192,12 @@ Notices: **No notices clause**
 
 No notices clause found — the contract does not say how notices under it must be given.
 
+## Non-solicitation
+
+Non-solicitation: **No non-solicitation clause**
+
+No non-solicitation clause found — the contract does not restrict either party from soliciting the other party's people or customers.
+
 ## Personal data
 
 No personal data found in the contract text.
