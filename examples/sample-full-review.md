@@ -168,6 +168,12 @@ Indemnity: **No indemnity clause**
 
 No indemnity clause found — the contract leaves indemnity to the background law.
 
+## Warranty
+
+Warranty: **No warranty clause**
+
+No warranty clause found — the contract leaves warranties to the background law.
+
 ## Personal data
 
 No personal data found in the contract text.

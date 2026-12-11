@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Warranties
+Each party represents and warrants that it has authority to enter into this agreement. The provider warrants that the services will be performed in a professional and workmanlike manner, the deliverables will materially conform to the specifications, will not infringe any intellectual property right, will comply with applicable laws, and will be free from malware. The warranty period is thirty (30) days from delivery. If a warranty claim arises, the client shall notify the provider within thirty (30) days after discovery. The provider shall repair or replace the deliverables or re-perform the services, and if it cannot do so, refund the fees paid for the affected deliverables. Except as expressly stated in this clause, the provider disclaims implied warranties.
