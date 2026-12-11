@@ -39,6 +39,11 @@ from .assignment import (
     assignment_to_dict,
     check_assignment,
 )
+from .audit_rights import (
+    AuditRightsReport,
+    audit_rights_to_dict,
+    check_audit_rights,
+)
 from .conflicts import (
     CONCEPT_LABELS,
     ConflictsReport,
@@ -192,6 +197,9 @@ class FullReview:
     non_solicitation: NonSolicitationReport = field(
         default_factory=NonSolicitationReport
     )
+    audit_rights: AuditRightsReport = field(
+        default_factory=AuditRightsReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -207,7 +215,7 @@ class FullReview:
         traps, payment traps, termination traps, liability traps,
         disputes traps, IP traps, indemnity traps, warranty traps,
         data protection traps, insurance traps, notices traps,
-        non-solicitation traps,
+        non-solicitation traps, audit rights traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -239,6 +247,7 @@ class FullReview:
             + len(self.insurance.issues)
             + len(self.notices.issues)
             + len(self.non_solicitation.issues)
+            + len(self.audit_rights.issues)
             + len(self.pii)
         )
 
@@ -289,6 +298,7 @@ def run_full_review(
     insurance = check_insurance(text)
     notices = check_notices(text)
     non_solicitation = check_non_solicitation(text)
+    audit_rights = check_audit_rights(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -316,6 +326,7 @@ def run_full_review(
         insurance=insurance,
         notices=notices,
         non_solicitation=non_solicitation,
+        audit_rights=audit_rights,
         pii=pii,
     )
 
@@ -369,6 +380,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "non_solicitation": non_solicitation_to_dict(
             review.non_solicitation
         ),
+        "audit_rights": audit_rights_to_dict(review.audit_rights),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1583,6 +1595,83 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No non-solicitation issues.</p>")
+    parts.append("<h2>Audit rights</h2>")
+    ar_labels = {
+        "present": "Audit clause present",
+        "silent": "No audit clause",
+    }
+    parts.append(
+        "<p>Audit rights: <strong>"
+        f"{_esc(ar_labels.get(review.audit_rights.kind, review.audit_rights.kind))}"
+        "</strong></p>"
+    )
+    if review.audit_rights.kind == "silent":
+        parts.append(
+            "<p>No audit clause found — the contract grants "
+            "neither party a right to audit the other's "
+            "books or records.</p>"
+        )
+    else:
+        arr = review.audit_rights
+        scope_labels = {
+            "records": "Books and records",
+            "systems": "Systems",
+            "premises": "Premises",
+            "personnel": "Personnel",
+            "subcontractors": "Subcontractors",
+        }
+        scope = (
+            ", ".join(scope_labels.get(item, item) for item in arr.scope)
+            or "None named"
+        )
+        notice = arr.notice_as_written or (
+            "Reasonable notice (no period stated)"
+            if arr.notice_duty
+            else "Not stated"
+        )
+        frequency = arr.frequency_as_written or (
+            "Unlimited" if arr.unlimited_frequency else "Not stated"
+        )
+        cost_labels = {
+            "auditing_party": "Auditing party",
+            "audited_party": "Audited party",
+            "underpayment_shift": "Shifts on underpayment",
+            "unstated": "Not stated",
+        }
+        cost = cost_labels.get(arr.cost_bearer, arr.cost_bearer)
+        if arr.underpayment_threshold_percent is not None:
+            cost += f" (threshold {arr.underpayment_threshold_percent:g}%)"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            f"<tr><td>Scope</td><td>{_esc(scope)}</td></tr>"
+            f"<tr><td>Notice</td><td>{_esc(notice)}</td></tr>"
+            f"<tr><td>Frequency</td><td>{_esc(frequency)}</td></tr>"
+            "<tr><td>Business hours only</td><td>"
+            f"{'Yes' if arr.business_hours else 'No'}</td></tr>"
+            "<tr><td>Auditor bound by confidentiality</td><td>"
+            f"{'Yes' if arr.confidentiality else 'No'}</td></tr>"
+            "<tr><td>Independent auditor</td><td>"
+            f"{'Yes' if arr.independent_auditor else 'No'}</td></tr>"
+            f"<tr><td>Audit cost borne by</td><td>{_esc(cost)}</td></tr>"
+            "<tr><td>Lookback</td><td>"
+            f"{_esc(arr.lookback_as_written or 'Not stated')}</td></tr>"
+            "</table>"
+        )
+        if arr.issues:
+            parts.append("<ul>")
+            for issue in arr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No audit rights issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1715,6 +1804,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.non_solicitation.issues:
         items.append(
             f"[non-solicitation] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.audit_rights.issues:
+        items.append(
+            f"[audit-rights] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2967,6 +3061,91 @@ def _non_solicitation_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _audit_rights_section(review: FullReview) -> list[str]:
+    """The audit rights check as a Markdown section."""
+    report = review.audit_rights
+    lines = ["## Audit rights", ""]
+    kind_labels = {
+        "present": "Audit clause present",
+        "silent": "No audit clause",
+    }
+    lines.append(
+        "Audit rights: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No audit clause found — the contract grants "
+            "neither party a right to audit the other's "
+            "books or records."
+        )
+        lines.append("")
+        return lines
+    scope_labels = {
+        "records": "Books and records",
+        "systems": "Systems",
+        "premises": "Premises",
+        "personnel": "Personnel",
+        "subcontractors": "Subcontractors",
+    }
+    scope = (
+        ", ".join(scope_labels.get(item, item) for item in report.scope)
+        or "None named"
+    )
+    lines.append(f"- **Scope:** {scope}")
+    notice = report.notice_as_written or (
+        "Reasonable notice (no period stated)"
+        if report.notice_duty
+        else "Not stated"
+    )
+    lines.append(f"- **Notice:** {notice}")
+    frequency = report.frequency_as_written or (
+        "Unlimited" if report.unlimited_frequency else "Not stated"
+    )
+    lines.append(f"- **Frequency:** {frequency}")
+    lines.append(
+        "- **Business hours only:** "
+        + ("Yes" if report.business_hours else "No")
+    )
+    lines.append(
+        "- **Auditor bound by confidentiality:** "
+        + ("Yes" if report.confidentiality else "No")
+    )
+    lines.append(
+        "- **Independent auditor:** "
+        + ("Yes" if report.independent_auditor else "No")
+    )
+    cost_labels = {
+        "auditing_party": "Auditing party",
+        "audited_party": "Audited party",
+        "underpayment_shift": "Shifts on underpayment",
+        "unstated": "Not stated",
+    }
+    cost = cost_labels.get(report.cost_bearer, report.cost_bearer)
+    if report.underpayment_threshold_percent is not None:
+        cost += f" (threshold {report.underpayment_threshold_percent:g}%)"
+    lines.append(f"- **Audit cost borne by:** {cost}")
+    lines.append(
+        "- **Lookback:** " + (report.lookback_as_written or "Not stated")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No audit rights issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3076,6 +3255,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_insurance_section(review))
     lines.extend(_notices_section(review))
     lines.extend(_non_solicitation_section(review))
+    lines.extend(_audit_rights_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
