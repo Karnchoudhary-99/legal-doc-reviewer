@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Notices
+All notices under this agreement may be given orally or delivered personally, sent by courier, sent by registered mail, or sent by email to the notice address set out below for the receiving party. A notice is deemed received on delivery if delivered personally, on the next business day if sent by courier, three business days after posting if sent by registered mail, and on confirmation of receipt if sent by email. Either party may change its notice address by giving five days' notice to the other party.

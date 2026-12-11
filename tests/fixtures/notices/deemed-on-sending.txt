@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Notices
+All notices under this agreement must be in writing and delivered personally, sent by courier, sent by registered mail, or sent by email to the notice address set out below for the receiving party. A notice is deemed received when sent, whether or not it is actually received. Email notices require confirmation of receipt to be effective. Either party may change its notice address by giving five days' notice to the other party.
