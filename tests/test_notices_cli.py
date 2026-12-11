@@ -39,9 +39,7 @@ def test_notices_json_output(capsys):
     assert data["kind"] == "present"
     assert data["email_excluded"] is True
     assert "email" not in data["methods"]
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "email_not_valid"
-    ]
+    assert [issue["kind"] for issue in data["issues"]] == ["email_not_valid"]
 
 
 def test_notices_report_md_written(tmp_path, capsys):
@@ -58,9 +56,7 @@ def test_notices_report_md_written(tmp_path, capsys):
         == 0
     )
     assert "report written" in capsys.readouterr().out
-    assert "Notices: **Notices clause present**" in (
-        report.read_text(encoding="utf-8")
-    )
+    assert "Notices: **Notices clause present**" in (report.read_text(encoding="utf-8"))
 
 
 def test_notices_missing_file_is_error(capsys):

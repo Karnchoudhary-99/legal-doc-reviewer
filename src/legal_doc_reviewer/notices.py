@@ -483,9 +483,7 @@ _METHOD_LABELS = {
 }
 
 
-def render_notices_markdown(
-    report: NoticesReport, source: str = ""
-) -> str:
+def render_notices_markdown(report: NoticesReport, source: str = "") -> str:
     """Render *report* as a Markdown notices report."""
     lines = ["# Notices", ""]
     if source:
@@ -511,12 +509,10 @@ def render_notices_markdown(
         )
         lines.append("")
     lines.append(
-        "- **Must be in writing:** "
-        + ("Yes" if report.writing_required else "No")
+        "- **Must be in writing:** " + ("Yes" if report.writing_required else "No")
     )
     lines.append(
-        "- **Oral notices allowed:** "
-        + ("Yes" if report.oral_allowed else "No")
+        "- **Oral notices allowed:** " + ("Yes" if report.oral_allowed else "No")
     )
     methods = (
         ", ".join(_METHOD_LABELS.get(item, item) for item in report.methods)
@@ -524,28 +520,23 @@ def render_notices_markdown(
     )
     lines.append(f"- **Delivery methods:** {methods}")
     lines.append(
-        "- **Notice addresses stated:** "
-        + ("Yes" if report.addresses_stated else "No")
+        "- **Notice addresses stated:** " + ("Yes" if report.addresses_stated else "No")
     )
     lines.append(
-        "- **Deemed receipt rule:** "
-        + ("Yes" if report.deemed_receipt else "No")
+        "- **Deemed receipt rule:** " + ("Yes" if report.deemed_receipt else "No")
     )
     lines.append(
         "- **Deemed received when sent:** "
         + ("Yes" if report.deemed_on_sending else "No")
     )
     lines.append(
-        "- **Email confirmation:** "
-        + ("Yes" if report.email_confirmation else "No")
+        "- **Email confirmation:** " + ("Yes" if report.email_confirmation else "No")
     )
     lines.append(
-        "- **Email notices excluded:** "
-        + ("Yes" if report.email_excluded else "No")
+        "- **Email notices excluded:** " + ("Yes" if report.email_excluded else "No")
     )
     lines.append(
-        "- **Address-change mechanism:** "
-        + ("Yes" if report.address_change else "No")
+        "- **Address-change mechanism:** " + ("Yes" if report.address_change else "No")
     )
     lines.append("")
     if report.issues:

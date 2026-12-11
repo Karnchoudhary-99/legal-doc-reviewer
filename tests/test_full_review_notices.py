@@ -29,9 +29,7 @@ def _complete():
 def test_deemed_on_sending_is_one_open_issue():
     full = _deemed()
     assert full.notices.kind == "present"
-    assert [issue.kind for issue in full.notices.issues] == [
-        "deemed_on_sending"
-    ]
+    assert [issue.kind for issue in full.notices.issues] == ["deemed_on_sending"]
     assert full.open_issues >= 1
     assert full.verdict == "Review before signing"
 
