@@ -186,6 +186,12 @@ Insurance: **No insurance clause**
 
 No insurance clause found — the contract does not require any party to carry insurance.
 
+## Notices
+
+Notices: **No notices clause**
+
+No notices clause found — the contract does not say how notices under it must be given.
+
 ## Personal data
 
 No personal data found in the contract text.

@@ -92,6 +92,7 @@ from .missing import (
     check_missing_clauses,
     missing_to_dict,
 )
+from .notices import NoticesReport, check_notices, notices_to_dict
 from .obligations import Obligation, extract_obligations, obligations_to_dict
 from .pii import PIIFinding, detect_pii, pii_to_dict
 from .payment import (
@@ -182,6 +183,7 @@ class FullReview:
         default_factory=DataProtectionReport
     )
     insurance: InsuranceReport = field(default_factory=InsuranceReport)
+    notices: NoticesReport = field(default_factory=NoticesReport)
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -196,7 +198,7 @@ class FullReview:
         traps, assignment traps, force majeure traps, confidentiality
         traps, payment traps, termination traps, liability traps,
         disputes traps, IP traps, indemnity traps, warranty traps,
-        data protection traps, insurance traps,
+        data protection traps, insurance traps, notices traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -226,6 +228,7 @@ class FullReview:
             + len(self.warranty.issues)
             + len(self.data_protection.issues)
             + len(self.insurance.issues)
+            + len(self.notices.issues)
             + len(self.pii)
         )
 
@@ -274,6 +277,7 @@ def run_full_review(
     warranty = check_warranty(text)
     data_protection = check_data_protection(text)
     insurance = check_insurance(text)
+    notices = check_notices(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -299,6 +303,7 @@ def run_full_review(
         warranty=warranty,
         data_protection=data_protection,
         insurance=insurance,
+        notices=notices,
         pii=pii,
     )
 
@@ -348,6 +353,7 @@ def full_review_to_dict(review: FullReview) -> dict:
             review.data_protection
         ),
         "insurance": insurance_to_dict(review.insurance),
+        "notices": notices_to_dict(review.notices),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1411,6 +1417,75 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No insurance issues.</p>")
+    parts.append("<h2>Notices</h2>")
+    not_labels = {
+        "present": "Notices clause present",
+        "silent": "No notices clause",
+    }
+    parts.append(
+        f"<p>Notices: <strong>"
+        f"{_esc(not_labels.get(review.notices.kind, review.notices.kind))}"
+        f"</strong></p>"
+    )
+    if review.notices.kind == "silent":
+        parts.append(
+            "<p>No notices clause found — the contract "
+            "does not say how notices under it must be given.</p>"
+        )
+    else:
+        notr = review.notices
+        method_labels = {
+            "personal_delivery": "Personal delivery",
+            "courier": "Courier",
+            "registered_mail": "Registered mail",
+            "post": "Post",
+            "email": "Email",
+            "fax": "Fax",
+            "portal": "Portal",
+        }
+        methods = (
+            ", ".join(
+                method_labels.get(item, item)
+                for item in notr.methods
+            )
+            or "None named"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Must be in writing</td><td>"
+            f"{'Yes' if notr.writing_required else 'No'}</td></tr>"
+            "<tr><td>Oral notices allowed</td><td>"
+            f"{'Yes' if notr.oral_allowed else 'No'}</td></tr>"
+            f"<tr><td>Delivery methods</td><td>{_esc(methods)}</td></tr>"
+            "<tr><td>Notice addresses stated</td><td>"
+            f"{'Yes' if notr.addresses_stated else 'No'}</td></tr>"
+            "<tr><td>Deemed receipt rule</td><td>"
+            f"{'Yes' if notr.deemed_receipt else 'No'}</td></tr>"
+            "<tr><td>Deemed received when sent</td><td>"
+            f"{'Yes' if notr.deemed_on_sending else 'No'}</td></tr>"
+            "<tr><td>Email confirmation</td><td>"
+            f"{'Yes' if notr.email_confirmation else 'No'}</td></tr>"
+            "<tr><td>Email notices excluded</td><td>"
+            f"{'Yes' if notr.email_excluded else 'No'}</td></tr>"
+            "<tr><td>Address-change mechanism</td><td>"
+            f"{'Yes' if notr.address_change else 'No'}</td></tr>"
+            "</table>"
+        )
+        if notr.issues:
+            parts.append("<ul>")
+            for issue in notr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No notices issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1533,6 +1608,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.insurance.issues:
         items.append(
             f"[insurance] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.notices.issues:
+        items.append(
+            f"[notices] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -2612,6 +2692,90 @@ def _insurance_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _notices_section(review: FullReview) -> list[str]:
+    """The notices check as a Markdown section."""
+    report = review.notices
+    lines = ["## Notices", ""]
+    kind_labels = {
+        "present": "Notices clause present",
+        "silent": "No notices clause",
+    }
+    lines.append(
+        f"Notices: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No notices clause found — the contract does "
+            "not say how notices under it must be given."
+        )
+        lines.append("")
+        return lines
+    method_labels = {
+        "personal_delivery": "Personal delivery",
+        "courier": "Courier",
+        "registered_mail": "Registered mail",
+        "post": "Post",
+        "email": "Email",
+        "fax": "Fax",
+        "portal": "Portal",
+    }
+    methods = (
+        ", ".join(
+            method_labels.get(item, item) for item in report.methods
+        )
+        or "None named"
+    )
+    lines.append(
+        "- **Must be in writing:** "
+        + ("Yes" if report.writing_required else "No")
+    )
+    lines.append(
+        "- **Oral notices allowed:** "
+        + ("Yes" if report.oral_allowed else "No")
+    )
+    lines.append(f"- **Delivery methods:** {methods}")
+    lines.append(
+        "- **Notice addresses stated:** "
+        + ("Yes" if report.addresses_stated else "No")
+    )
+    lines.append(
+        "- **Deemed receipt rule:** "
+        + ("Yes" if report.deemed_receipt else "No")
+    )
+    lines.append(
+        "- **Deemed received when sent:** "
+        + ("Yes" if report.deemed_on_sending else "No")
+    )
+    lines.append(
+        "- **Email confirmation:** "
+        + ("Yes" if report.email_confirmation else "No")
+    )
+    lines.append(
+        "- **Email notices excluded:** "
+        + ("Yes" if report.email_excluded else "No")
+    )
+    lines.append(
+        "- **Address-change mechanism:** "
+        + ("Yes" if report.address_change else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No notices issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -2719,6 +2883,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_warranty_section(review))
     lines.extend(_data_protection_section(review))
     lines.extend(_insurance_section(review))
+    lines.extend(_notices_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

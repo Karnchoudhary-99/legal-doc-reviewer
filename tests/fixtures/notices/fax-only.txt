@@ -1,0 +1,9 @@
+MASTER SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+Beta shall provide the consulting services.
+
+2. Notices
+All notices under this agreement must be in writing and sent by fax to the notice address set out below for the receiving party. A notice is deemed received on confirmed transmission if sent by fax. Either party may change its notice address by giving five days' notice to the other party.

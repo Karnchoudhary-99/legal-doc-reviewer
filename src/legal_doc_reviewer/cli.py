@@ -87,6 +87,11 @@ from .missing import (
     render_missing_json,
     render_missing_markdown,
 )
+from .notices import (
+    check_notices,
+    render_notices_json,
+    render_notices_markdown,
+)
 from .obligations import (
     extract_obligations,
     render_obligations_json,
@@ -868,6 +873,37 @@ def _cmd_insurance(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_insurance_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_notices(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_notices(text)
+
+    if as_json:
+        print(render_notices_json(report))
+    else:
+        print(render_notices_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_notices_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_notices_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1772,6 +1808,30 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the insurance report as JSON to PATH.",
     )
 
+
+    notices_cmd = sub.add_parser(
+        "notices",
+        help="Check a contract's notices clause: writing "
+        "requirement, delivery methods, notice addresses, "
+        "deemed receipt, email confirmation and the "
+        "address-change mechanism.",
+    )
+    notices_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    notices_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the notices report as JSON instead of text.",
+    )
+    notices_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the notices report as Markdown to PATH.",
+    )
+    notices_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the notices report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2114,6 +2174,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_insurance(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "notices":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_notices(
             args.file,
             args.as_json,
             args.report_md,
