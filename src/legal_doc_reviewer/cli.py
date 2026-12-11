@@ -71,6 +71,11 @@ from .indemnity import (
     render_indemnity_markdown,
 )
 from .ingest import UnsupportedFormatError, load_text
+from .insurance import (
+    check_insurance,
+    render_insurance_json,
+    render_insurance_markdown,
+)
 from .ip import check_ip, render_ip_json, render_ip_markdown
 from .liability import (
     check_liability,
@@ -832,6 +837,37 @@ def _cmd_data_protection(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_data_protection_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_insurance(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_insurance(text)
+
+    if as_json:
+        print(render_insurance_json(report))
+    else:
+        print(render_insurance_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_insurance_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_insurance_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -1713,6 +1749,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the data protection report as JSON to PATH.",
     )
 
+    insurance_cmd = sub.add_parser(
+        "insurance",
+        help="Check a contract's insurance terms: coverage "
+        "types, minimum limits, certificate of insurance, "
+        "additional insured, cancellation notice, tail "
+        "coverage and self-insurance.",
+    )
+    insurance_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    insurance_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the insurance report as JSON instead of text.",
+    )
+    insurance_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the insurance report as Markdown to PATH.",
+    )
+    insurance_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the insurance report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2045,6 +2104,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_data_protection(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "insurance":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_insurance(
             args.file,
             args.as_json,
             args.report_md,
