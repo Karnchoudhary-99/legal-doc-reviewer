@@ -29,9 +29,7 @@ def _complete():
 def test_unlimited_frequency_is_an_open_issue():
     full = _unlimited()
     assert full.audit_rights.kind == "present"
-    assert [issue.kind for issue in full.audit_rights.issues] == [
-        "unlimited_frequency"
-    ]
+    assert [issue.kind for issue in full.audit_rights.issues] == ["unlimited_frequency"]
     assert full.open_issues >= 1
     assert full.verdict == "Review before signing"
 

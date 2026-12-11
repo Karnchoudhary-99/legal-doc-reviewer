@@ -85,9 +85,7 @@ def test_audited_party_pays_flagged():
 
 def test_high_underpayment_threshold_flagged():
     report = _report("high-threshold.txt")
-    assert [issue.kind for issue in report.issues] == [
-        "high_underpayment_threshold"
-    ]
+    assert [issue.kind for issue in report.issues] == ["high_underpayment_threshold"]
     assert report.underpayment_threshold_percent == 25.0
 
 

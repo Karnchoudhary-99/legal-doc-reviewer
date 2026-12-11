@@ -216,37 +216,47 @@ def _cost(text: str) -> tuple[str, float | None]:
     lowered = text.lower()
     threshold: float | None = None
     for sentence in _sentences(lowered):
-        if "underpay" in sentence or "under-report" in sentence or "shortfall" in sentence:
+        if (
+            "underpay" in sentence
+            or "under-report" in sentence
+            or "shortfall" in sentence
+        ):
             match = re.search(r"(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)", sentence)
             if match:
                 threshold = float(match.group(1))
-    if threshold is not None and re.search(
-        r"cost|expense|bear|reimburse", lowered
-    ):
+    if threshold is not None and re.search(r"cost|expense|bear|reimburse", lowered):
         return "underpayment_shift", threshold
-    if re.search(
-        r"(?:audited party|provider|supplier|vendor|licensee|seller)"
-        r"[^.]*\b(?:bear|pay|reimburse)[^.]*\b(?:cost|expense)",
-        lowered,
-    ) or re.search(
-        r"\b(?:cost|expense)s?\b[^.]*\b(?:borne|paid)\b[^.]*\bby\b"
-        r"[^.]*\b(?:audited party|provider|supplier|vendor|licensee|seller)\b",
-        lowered,
-    ) or re.search(
-        r"\bat the (?:sole )?(?:cost|expense) of the "
-        r"(?:audited party|provider|supplier|vendor|licensee|seller)\b",
-        lowered,
+    if (
+        re.search(
+            r"(?:audited party|provider|supplier|vendor|licensee|seller)"
+            r"[^.]*\b(?:bear|pay|reimburse)[^.]*\b(?:cost|expense)",
+            lowered,
+        )
+        or re.search(
+            r"\b(?:cost|expense)s?\b[^.]*\b(?:borne|paid)\b[^.]*\bby\b"
+            r"[^.]*\b(?:audited party|provider|supplier|vendor|licensee|seller)\b",
+            lowered,
+        )
+        or re.search(
+            r"\bat the (?:sole )?(?:cost|expense) of the "
+            r"(?:audited party|provider|supplier|vendor|licensee|seller)\b",
+            lowered,
+        )
     ):
         return "audited_party", threshold
-    if re.search(
-        r"(?:auditing party|client|customer|purchaser|buyer|licensor)"
-        r"[^.]*\b(?:bear|pay)[^.]*\b(?:cost|expense)",
-        lowered,
-    ) or re.search(
-        r"\bat the (?:sole )?(?:cost|expense) of the "
-        r"(?:auditing party|client|customer|purchaser|buyer|licensor)\b",
-        lowered,
-    ) or re.search(r"\bat its own (?:cost|expense)\b", lowered):
+    if (
+        re.search(
+            r"(?:auditing party|client|customer|purchaser|buyer|licensor)"
+            r"[^.]*\b(?:bear|pay)[^.]*\b(?:cost|expense)",
+            lowered,
+        )
+        or re.search(
+            r"\bat the (?:sole )?(?:cost|expense) of the "
+            r"(?:auditing party|client|customer|purchaser|buyer|licensor)\b",
+            lowered,
+        )
+        or re.search(r"\bat its own (?:cost|expense)\b", lowered)
+    ):
         return "auditing_party", threshold
     return "unstated", threshold
 
@@ -421,11 +431,7 @@ def check_audit_rights(text: str) -> AuditRightsReport:
         issue(
             "no_notice_period",
             "No notice period is stated for an audit"
-            + (
-                " beyond a promise of reasonable notice"
-                if notice_duty
-                else ""
-            )
+            + (" beyond a promise of reasonable notice" if notice_duty else "")
             + ", so the audited party cannot tell how much "
             "warning it will get.",
         )
@@ -524,9 +530,7 @@ def audit_rights_to_dict(report: AuditRightsReport) -> dict:
         "independent_auditor": report.independent_auditor,
         "copies_allowed": report.copies_allowed,
         "cost_bearer": report.cost_bearer,
-        "underpayment_threshold_percent": (
-            report.underpayment_threshold_percent
-        ),
+        "underpayment_threshold_percent": (report.underpayment_threshold_percent),
         "lookback_years": report.lookback_years,
         "lookback_as_written": report.lookback_as_written,
         "clause_indices": list(report.clause_indices),
@@ -563,9 +567,7 @@ _COST_LABELS = {
 }
 
 
-def render_audit_rights_markdown(
-    report: AuditRightsReport, source: str = ""
-) -> str:
+def render_audit_rights_markdown(report: AuditRightsReport, source: str = "") -> str:
     """Render *report* as a Markdown audit rights report."""
     lines = ["# Audit rights", ""]
     if source:
@@ -597,9 +599,7 @@ def render_audit_rights_markdown(
     )
     lines.append(f"- **Scope:** {scope}")
     notice = report.notice_as_written or (
-        "Reasonable notice (no period stated)"
-        if report.notice_duty
-        else "Not stated"
+        "Reasonable notice (no period stated)" if report.notice_duty else "Not stated"
     )
     lines.append(f"- **Notice:** {notice}")
     frequency = report.frequency_as_written or (
@@ -607,30 +607,21 @@ def render_audit_rights_markdown(
     )
     lines.append(f"- **Frequency:** {frequency}")
     lines.append(
-        "- **Business hours only:** "
-        + ("Yes" if report.business_hours else "No")
+        "- **Business hours only:** " + ("Yes" if report.business_hours else "No")
     )
     lines.append(
         "- **Auditor bound by confidentiality:** "
         + ("Yes" if report.confidentiality else "No")
     )
     lines.append(
-        "- **Independent auditor:** "
-        + ("Yes" if report.independent_auditor else "No")
+        "- **Independent auditor:** " + ("Yes" if report.independent_auditor else "No")
     )
-    lines.append(
-        "- **May take copies:** " + ("Yes" if report.copies_allowed else "No")
-    )
+    lines.append("- **May take copies:** " + ("Yes" if report.copies_allowed else "No"))
     cost = _COST_LABELS.get(report.cost_bearer, report.cost_bearer)
     if report.underpayment_threshold_percent is not None:
-        cost += (
-            f" (threshold "
-            f"{report.underpayment_threshold_percent:g}%)"
-        )
+        cost += f" (threshold {report.underpayment_threshold_percent:g}%)"
     lines.append(f"- **Audit cost borne by:** {cost}")
-    lines.append(
-        "- **Lookback:** " + (report.lookback_as_written or "Not stated")
-    )
+    lines.append("- **Lookback:** " + (report.lookback_as_written or "Not stated"))
     lines.append("")
     if report.issues:
         lines.append("## Issues")
