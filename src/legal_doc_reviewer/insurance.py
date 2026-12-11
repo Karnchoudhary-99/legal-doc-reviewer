@@ -465,3 +465,128 @@ def check_insurance(text: str) -> InsuranceReport:
         clause_indices=tuple(index for index, _, _ in topic),
         issues=tuple(issues),
     )
+
+
+def insurance_to_dict(report: InsuranceReport) -> dict:
+    """Serialise *report* (the ``--report-json`` / ``--json`` shape)."""
+    return {
+        "kind": report.kind,
+        "coverage_types": list(report.coverage_types),
+        "minimum_limit": report.minimum_limit,
+        "certificate": report.certificate,
+        "additional_insured": report.additional_insured,
+        "waiver_of_subrogation": report.waiver_of_subrogation,
+        "cancellation_notice_days": report.cancellation_notice_days,
+        "tail_months": report.tail_months,
+        "self_insurance_allowed": report.self_insurance_allowed,
+        "clause_indices": list(report.clause_indices),
+        "issues": [
+            {
+                "kind": issue.kind,
+                "message": issue.message,
+                "clause_index": issue.clause_index,
+                "clause_heading": issue.clause_heading,
+            }
+            for issue in report.issues
+        ],
+    }
+
+
+def render_insurance_json(report: InsuranceReport) -> str:
+    """Serialise *report* as indented JSON."""
+    return json.dumps(insurance_to_dict(report), indent=2)
+
+
+_COVERAGE_LABELS = {
+    "general_liability": "General liability",
+    "professional_liability": "Professional liability",
+    "cyber": "Cyber liability",
+    "workers_compensation": "Workers' compensation",
+    "automobile": "Automobile liability",
+    "property": "Property",
+}
+
+
+def render_insurance_markdown(
+    report: InsuranceReport, source: str = ""
+) -> str:
+    """Render *report* as a Markdown insurance report."""
+    lines = ["# Insurance", ""]
+    if source:
+        lines.append(f"Source: `{source}`")
+        lines.append("")
+    kind_labels = {
+        "present": "Insurance clause present",
+        "silent": "No insurance clause",
+    }
+    lines.append(f"Insurance: **{kind_labels.get(report.kind, report.kind)}**")
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No insurance clause found — the contract does "
+            "not require any party to carry insurance."
+        )
+        lines.append("")
+        return "\n".join(lines)
+    if report.clause_indices:
+        lines.append(
+            "Insurance clause(s): "
+            + ", ".join(f"clause {index}" for index in report.clause_indices)
+        )
+        lines.append("")
+    coverage = (
+        ", ".join(
+            _COVERAGE_LABELS.get(item, item)
+            for item in report.coverage_types
+        )
+        or "None named"
+    )
+    lines.append(f"- **Coverage types:** {coverage}")
+    limit = (
+        f"{report.minimum_limit:,}"
+        if report.minimum_limit is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Minimum limit:** {limit}")
+    lines.append(
+        "- **Certificate of insurance:** "
+        + ("Yes" if report.certificate else "No")
+    )
+    lines.append(
+        "- **Client named as additional insured:** "
+        + ("Yes" if report.additional_insured else "No")
+    )
+    lines.append(
+        "- **Waiver of subrogation:** "
+        + ("Yes" if report.waiver_of_subrogation else "No")
+    )
+    if report.cancellation_notice_days is not None:
+        cancellation = f"{report.cancellation_notice_days} days"
+    else:
+        cancellation = "Not stated"
+    lines.append(f"- **Cancellation notice:** {cancellation}")
+    tail = (
+        f"{report.tail_months} months after termination"
+        if report.tail_months is not None
+        else "Not stated"
+    )
+    lines.append(f"- **Tail coverage:** {tail}")
+    lines.append(
+        "- **Self-insurance allowed:** "
+        + ("Yes" if report.self_insurance_allowed else "No")
+    )
+    lines.append("")
+    if report.issues:
+        lines.append("## Issues")
+        lines.append("")
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No insurance issues — nothing here traps the reader.")
+        lines.append("")
+    return "\n".join(lines)
