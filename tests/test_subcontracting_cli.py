@@ -24,10 +24,7 @@ def test_subcontracting_unrestricted_contract(capsys):
 
 
 def test_subcontracting_json_output(capsys):
-    assert (
-        main(["subcontracting", "--json", str(FIXTURES / "short-notice.txt")])
-        == 0
-    )
+    assert main(["subcontracting", "--json", str(FIXTURES / "short-notice.txt")]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["kind"] == "present"
     assert data["permission"] == "consent_required"

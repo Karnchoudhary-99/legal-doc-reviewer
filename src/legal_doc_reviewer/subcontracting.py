@@ -251,9 +251,11 @@ def check_subcontracting(text: str) -> SubcontractingReport:
     )
     notice_days, notice_written = _notice_period(joined)
     notice_required = notice_days is not None or bool(
-        re.search(r"(?:give|giving|provide)\b[^.]*\bnotice\b[^.]*subcontract"
-                  r"|subcontract[^.]*\bnotice\b|notify[^.]*subcontract",
-                  lowered)
+        re.search(
+            r"(?:give|giving|provide)\b[^.]*\bnotice\b[^.]*subcontract"
+            r"|subcontract[^.]*\bnotice\b|notify[^.]*subcontract",
+            lowered,
+        )
     )
     if prohibited:
         permission = "prohibited"
@@ -298,13 +300,16 @@ def check_subcontracting(text: str) -> SubcontractingReport:
             lowered,
         )
     )
-    liability_retained = bool(
-        re.search(
-            r"remains? (?:fully )?liable|remains? (?:fully )?responsible"
-            r"|liable for the acts[^.]*subcontractor",
-            lowered,
+    liability_retained = (
+        bool(
+            re.search(
+                r"remains? (?:fully )?liable|remains? (?:fully )?responsible"
+                r"|liable for the acts[^.]*subcontractor",
+                lowered,
+            )
         )
-    ) and not liability_disclaimed
+        and not liability_disclaimed
+    )
 
     first_index, first_heading = topic[0][0], topic[0][1]
     issues: list[SubcontractingIssue] = []
@@ -461,9 +466,7 @@ def render_subcontracting_markdown(
         "present": "Subcontracting clause present",
         "silent": "No subcontracting clause",
     }
-    lines.append(
-        f"Subcontracting: **{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"Subcontracting: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -482,9 +485,7 @@ def render_subcontracting_markdown(
         "- **Permission:** "
         + _PERMISSION_LABELS.get(report.permission, report.permission)
     )
-    lines.append(
-        "- **Notice period:** " + (report.notice_as_written or "Not stated")
-    )
+    lines.append("- **Notice period:** " + (report.notice_as_written or "Not stated"))
     lines.append(
         "- **Approved list only:** " + ("Yes" if report.approved_list else "No")
     )

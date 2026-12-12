@@ -45,9 +45,7 @@ def test_complete_terms_extracted_as_written():
 
 def test_unrestricted_subcontracting_flagged():
     report = _report("unrestricted.txt")
-    assert [issue.kind for issue in report.issues] == [
-        "unrestricted_subcontracting"
-    ]
+    assert [issue.kind for issue in report.issues] == ["unrestricted_subcontracting"]
     assert report.permission == "unrestricted"
     assert not report.consent_required
 
@@ -91,9 +89,7 @@ def test_no_approved_list_flagged():
 
 def test_affiliate_blanket_carveout_flagged():
     report = _report("affiliate-carveout.txt")
-    assert [issue.kind for issue in report.issues] == [
-        "affiliate_blanket_carveout"
-    ]
+    assert [issue.kind for issue in report.issues] == ["affiliate_blanket_carveout"]
     assert report.affiliate_carveout
     assert report.permission == "consent_required"
 
