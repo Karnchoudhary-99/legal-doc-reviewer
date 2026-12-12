@@ -132,6 +132,11 @@ from .subcontracting import (
     check_subcontracting,
     subcontracting_to_dict,
 )
+from .exit_assistance import (
+    ExitAssistanceReport,
+    check_exit_assistance,
+    exit_assistance_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -216,6 +221,9 @@ class FullReview:
     subcontracting: SubcontractingReport = field(
         default_factory=SubcontractingReport
     )
+    exit_assistance: ExitAssistanceReport = field(
+        default_factory=ExitAssistanceReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -234,6 +242,7 @@ class FullReview:
         non-solicitation traps, audit rights traps,
         service level traps,
         subcontracting traps,
+        exit assistance traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -268,6 +277,7 @@ class FullReview:
             + len(self.audit_rights.issues)
             + len(self.service_levels.issues)
             + len(self.subcontracting.issues)
+            + len(self.exit_assistance.issues)
             + len(self.pii)
         )
 
@@ -321,6 +331,7 @@ def run_full_review(
     audit_rights = check_audit_rights(text)
     service_levels = check_service_levels(text)
     subcontracting = check_subcontracting(text)
+    exit_assistance = check_exit_assistance(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -351,6 +362,7 @@ def run_full_review(
         audit_rights=audit_rights,
         service_levels=service_levels,
         subcontracting=subcontracting,
+        exit_assistance=exit_assistance,
         pii=pii,
     )
 
@@ -407,6 +419,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "audit_rights": audit_rights_to_dict(review.audit_rights),
         "service_levels": service_levels_to_dict(review.service_levels),
         "subcontracting": subcontracting_to_dict(review.subcontracting),
+        "exit_assistance": exit_assistance_to_dict(review.exit_assistance),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1995,6 +2008,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.subcontracting.issues:
         items.append(
             f"[subcontracting] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.exit_assistance.issues:
+        items.append(
+            f"[exit-assistance] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
