@@ -82,9 +82,7 @@ def test_no_successor_cooperation_flagged():
 
 def test_data_withheld_pending_payment_flagged():
     report = _report("withholding-pending-payment.txt")
-    assert [issue.kind for issue in report.issues] == [
-        "data_withheld_pending_payment"
-    ]
+    assert [issue.kind for issue in report.issues] == ["data_withheld_pending_payment"]
     assert report.withholding_allowed
 
 

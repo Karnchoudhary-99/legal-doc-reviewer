@@ -17,9 +17,7 @@ SAMPLE = Path(__file__).parent / "fixtures" / "sample_contract.txt"
 
 
 def _withholding():
-    text = (FIXTURES / "withholding-pending-payment.txt").read_text(
-        encoding="utf-8"
-    )
+    text = (FIXTURES / "withholding-pending-payment.txt").read_text(encoding="utf-8")
     return run_full_review(text, source="withholding-pending-payment.txt")
 
 

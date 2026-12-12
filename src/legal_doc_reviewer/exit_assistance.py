@@ -495,9 +495,7 @@ def render_exit_assistance_markdown(
         "present": "Exit assistance clause present",
         "silent": "No exit assistance clause",
     }
-    lines.append(
-        f"Exit assistance: **{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"Exit assistance: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -513,8 +511,7 @@ def render_exit_assistance_markdown(
         )
         lines.append("")
     lines.append(
-        "- **Assistance offered:** "
-        + ("Yes" if report.assistance_offered else "No")
+        "- **Assistance offered:** " + ("Yes" if report.assistance_offered else "No")
     )
     lines.append(
         "- **Assistance period:** " + (report.period_as_written or "Not stated")
@@ -525,8 +522,7 @@ def render_exit_assistance_markdown(
         + ("Yes" if report.data_return_usable else "No")
     )
     lines.append(
-        "- **Deletion certified:** "
-        + ("Yes" if report.deletion_certified else "No")
+        "- **Deletion certified:** " + ("Yes" if report.deletion_certified else "No")
     )
     lines.append(
         "- **Cooperation with a successor:** "
@@ -541,8 +537,7 @@ def render_exit_assistance_markdown(
         + ("Yes" if report.discretionary_termination else "No")
     )
     lines.append(
-        "- **Knowledge transfer:** "
-        + ("Yes" if report.knowledge_transfer else "No")
+        "- **Knowledge transfer:** " + ("Yes" if report.knowledge_transfer else "No")
     )
     lines.append("")
     if report.issues:

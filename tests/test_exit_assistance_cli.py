@@ -27,16 +27,12 @@ def test_exit_assistance_withholding_contract(capsys):
 
 
 def test_exit_assistance_json_output(capsys):
-    assert (
-        main(["exit-assistance", "--json", str(FIXTURES / "short-period.txt")]) == 0
-    )
+    assert main(["exit-assistance", "--json", str(FIXTURES / "short-period.txt")]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["kind"] == "present"
     assert data["assistance_offered"] is True
     assert data["period_days"] == 30
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "short_assistance_period"
-    ]
+    assert [issue["kind"] for issue in data["issues"]] == ["short_assistance_period"]
 
 
 def test_exit_assistance_report_md_written(tmp_path, capsys):
