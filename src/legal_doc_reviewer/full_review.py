@@ -2118,6 +2118,71 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No general-provisions issues.</p>")
+    parts.append("<h2>Change Control</h2>")
+    cc_labels = {
+        "present": "Change control present",
+        "silent": "No change control",
+    }
+    parts.append(
+        "<p>Change control: <strong>"
+        f"{_esc(cc_labels.get(review.change_control.kind, review.change_control.kind))}"
+        "</strong></p>"
+    )
+    if review.change_control.kind == "silent":
+        parts.append(
+            "<p>No change control clause found — the contract "
+            "carries no change request, change order or "
+            "change control wording.</p>"
+        )
+    else:
+        ccr = review.change_control
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Written change request required</td><td>"
+            f"{'Yes' if ccr.written_request_required else 'No'}</td></tr>"
+            "<tr><td>Impact assessment</td><td>"
+            f"{'Yes' if ccr.impact_assessment else 'No'}</td></tr>"
+            "<tr><td>Effect on fees stated</td><td>"
+            f"{'Yes' if ccr.fees_impact_stated else 'No'}</td></tr>"
+            "<tr><td>Effect on timetable stated</td><td>"
+            f"{'Yes' if ccr.timetable_impact_stated else 'No'}</td></tr>"
+            "<tr><td>Approval before work starts</td><td>"
+            f"{'Yes' if ccr.approval_required else 'No'}</td></tr>"
+            "<tr><td>Customer may reject a change</td><td>"
+            f"{'Yes' if ccr.rejection_right else 'No'}</td></tr>"
+            "<tr><td>Emergency route</td><td>"
+            f"{'Yes' if ccr.emergency_route else 'No'}</td></tr>"
+            "<tr><td>Deemed approval</td><td>"
+            f"{'Yes' if ccr.deemed_approval else 'No'}</td></tr>"
+            "<tr><td>Deemed approval period</td><td>"
+            f"{_esc(ccr.deemed_approval_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Oral changes allowed</td><td>"
+            f"{'Yes' if ccr.oral_changes_allowed else 'No'}</td></tr>"
+            "<tr><td>May proceed without approval</td><td>"
+            f"{'Yes' if ccr.proceed_without_approval else 'No'}</td></tr>"
+            "<tr><td>Unilateral scope change</td><td>"
+            f"{'Yes' if ccr.unilateral_scope_change else 'No'}</td></tr>"
+            "<tr><td>Assessment fee</td><td>"
+            f"{'Yes' if ccr.assessment_fee else 'No'}</td></tr>"
+            "<tr><td>Response period</td><td>"
+            f"{_esc(ccr.response_as_written or 'Not stated')}</td></tr>"
+            "</table>"
+        )
+        if ccr.issues:
+            parts.append("<ul>")
+            for issue in ccr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No change-control issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
