@@ -142,6 +142,11 @@ from .publicity import (
     check_publicity,
     publicity_to_dict,
 )
+from .general_provisions import (
+    GeneralProvisionsReport,
+    check_general_provisions,
+    general_provisions_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -230,6 +235,9 @@ class FullReview:
         default_factory=ExitAssistanceReport
     )
     publicity: PublicityReport = field(default_factory=PublicityReport)
+    general_provisions: GeneralProvisionsReport = field(
+        default_factory=GeneralProvisionsReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -249,6 +257,7 @@ class FullReview:
         service level traps,
         subcontracting traps,
         exit assistance traps, publicity traps,
+        general provisions traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -285,6 +294,7 @@ class FullReview:
             + len(self.subcontracting.issues)
             + len(self.exit_assistance.issues)
             + len(self.publicity.issues)
+            + len(self.general_provisions.issues)
             + len(self.pii)
         )
 
@@ -340,6 +350,7 @@ def run_full_review(
     subcontracting = check_subcontracting(text)
     exit_assistance = check_exit_assistance(text)
     publicity = check_publicity(text)
+    general_provisions = check_general_provisions(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -372,6 +383,7 @@ def run_full_review(
         subcontracting=subcontracting,
         exit_assistance=exit_assistance,
         publicity=publicity,
+        general_provisions=general_provisions,
         pii=pii,
     )
 
@@ -430,6 +442,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         "subcontracting": subcontracting_to_dict(review.subcontracting),
         "exit_assistance": exit_assistance_to_dict(review.exit_assistance),
         "publicity": publicity_to_dict(review.publicity),
+        "general_provisions": general_provisions_to_dict(
+            review.general_provisions
+        ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -2158,6 +2173,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.publicity.issues:
         items.append(
             f"[publicity] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.general_provisions.issues:
+        items.append(
+            f"[general-provisions] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
