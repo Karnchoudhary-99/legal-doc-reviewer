@@ -2282,6 +2282,11 @@ def _checklist(review: FullReview) -> list[str]:
             f"[general-provisions] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
+    for issue in review.change_control.issues:
+        items.append(
+            f"[change-control] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -4069,6 +4074,102 @@ def _general_provisions_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _change_control_section(review: FullReview) -> list[str]:
+    """The change control check as a Markdown section."""
+    report = review.change_control
+    lines = ["## Change Control", ""]
+    kind_labels = {
+        "present": "Change control present",
+        "silent": "No change control",
+    }
+    lines.append(
+        "Change control: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No change control clause found — the contract "
+            "carries no change request, change order or "
+            "change control wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Written change request required:** "
+        + ("Yes" if report.written_request_required else "No")
+    )
+    lines.append(
+        "- **Impact assessment:** "
+        + ("Yes" if report.impact_assessment else "No")
+    )
+    lines.append(
+        "- **Effect on fees stated:** "
+        + ("Yes" if report.fees_impact_stated else "No")
+    )
+    lines.append(
+        "- **Effect on timetable stated:** "
+        + ("Yes" if report.timetable_impact_stated else "No")
+    )
+    lines.append(
+        "- **Approval before work starts:** "
+        + ("Yes" if report.approval_required else "No")
+    )
+    lines.append(
+        "- **Customer may reject a change:** "
+        + ("Yes" if report.rejection_right else "No")
+    )
+    lines.append(
+        "- **Emergency route:** "
+        + ("Yes" if report.emergency_route else "No")
+    )
+    lines.append(
+        "- **Deemed approval:** "
+        + ("Yes" if report.deemed_approval else "No")
+    )
+    lines.append(
+        "- **Deemed approval period:** "
+        + (report.deemed_approval_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Oral changes allowed:** "
+        + ("Yes" if report.oral_changes_allowed else "No")
+    )
+    lines.append(
+        "- **May proceed without approval:** "
+        + ("Yes" if report.proceed_without_approval else "No")
+    )
+    lines.append(
+        "- **Unilateral scope change:** "
+        + ("Yes" if report.unilateral_scope_change else "No")
+    )
+    lines.append(
+        "- **Assessment fee:** "
+        + ("Yes" if report.assessment_fee else "No")
+    )
+    lines.append(
+        "- **Response period:** "
+        + (report.response_as_written or "Not stated")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No change-control issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -4184,6 +4285,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_exit_assistance_section(review))
     lines.extend(_publicity_section(review))
     lines.extend(_general_provisions_section(review))
+    lines.extend(_change_control_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
