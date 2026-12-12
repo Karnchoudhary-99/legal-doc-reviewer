@@ -3358,6 +3358,80 @@ def _service_levels_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _subcontracting_section(review: FullReview) -> list[str]:
+    """The subcontracting check as a Markdown section."""
+    report = review.subcontracting
+    lines = ["## Subcontracting", ""]
+    kind_labels = {
+        "present": "Subcontracting clause present",
+        "silent": "No subcontracting clause",
+    }
+    lines.append(
+        "Subcontracting: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No subcontracting clause found — the contract "
+            "never says who else may do the work."
+        )
+        lines.append("")
+        return lines
+    permission_labels = {
+        "prohibited": "Prohibited",
+        "consent_required": "Prior consent required",
+        "notice_only": "Notice only",
+        "unrestricted": "Unrestricted (no consent needed)",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Permission:** "
+        + permission_labels.get(report.permission, report.permission)
+    )
+    lines.append(
+        "- **Notice period:** " + (report.notice_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Approved list only:** "
+        + ("Yes" if report.approved_list else "No")
+    )
+    lines.append(
+        "- **Objection right:** "
+        + ("Yes" if report.objection_right else "No")
+    )
+    lines.append(
+        "- **Flow-down of obligations:** "
+        + ("Yes" if report.flow_down else "No")
+    )
+    if report.liability_disclaimed:
+        liability = "Disclaimed"
+    elif report.liability_retained:
+        liability = "Retained by the provider"
+    else:
+        liability = "Not stated"
+    lines.append(f"- **Liability for subcontractors:** {liability}")
+    lines.append(
+        "- **Affiliate carve-out:** "
+        + ("Yes (no consent or notice)" if report.affiliate_carveout else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No subcontracting issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3469,6 +3543,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_non_solicitation_section(review))
     lines.extend(_audit_rights_section(review))
     lines.extend(_service_levels_section(review))
+    lines.extend(_subcontracting_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
