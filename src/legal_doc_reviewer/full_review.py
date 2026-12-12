@@ -142,6 +142,11 @@ from .publicity import (
     check_publicity,
     publicity_to_dict,
 )
+from .general_provisions import (
+    GeneralProvisionsReport,
+    check_general_provisions,
+    general_provisions_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -230,6 +235,9 @@ class FullReview:
         default_factory=ExitAssistanceReport
     )
     publicity: PublicityReport = field(default_factory=PublicityReport)
+    general_provisions: GeneralProvisionsReport = field(
+        default_factory=GeneralProvisionsReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -249,6 +257,7 @@ class FullReview:
         service level traps,
         subcontracting traps,
         exit assistance traps, publicity traps,
+        general provisions traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -285,6 +294,7 @@ class FullReview:
             + len(self.subcontracting.issues)
             + len(self.exit_assistance.issues)
             + len(self.publicity.issues)
+            + len(self.general_provisions.issues)
             + len(self.pii)
         )
 
@@ -340,6 +350,7 @@ def run_full_review(
     subcontracting = check_subcontracting(text)
     exit_assistance = check_exit_assistance(text)
     publicity = check_publicity(text)
+    general_provisions = check_general_provisions(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -372,6 +383,7 @@ def run_full_review(
         subcontracting=subcontracting,
         exit_assistance=exit_assistance,
         publicity=publicity,
+        general_provisions=general_provisions,
         pii=pii,
     )
 
@@ -430,6 +442,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         "subcontracting": subcontracting_to_dict(review.subcontracting),
         "exit_assistance": exit_assistance_to_dict(review.exit_assistance),
         "publicity": publicity_to_dict(review.publicity),
+        "general_provisions": general_provisions_to_dict(
+            review.general_provisions
+        ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -2001,6 +2016,94 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No publicity issues.</p>")
+    parts.append("<h2>General Provisions</h2>")
+    gp_labels = {
+        "present": "General provisions present",
+        "silent": "No general provisions",
+    }
+    parts.append(
+        "<p>General provisions: <strong>"
+        f"{_esc(gp_labels.get(review.general_provisions.kind, review.general_provisions.kind))}"
+        "</strong></p>"
+    )
+    if review.general_provisions.kind == "silent":
+        parts.append(
+            "<p>No general provisions found — the contract "
+            "carries no entire-agreement, severability, "
+            "waiver, amendment or counterparts wording.</p>"
+        )
+    else:
+        gpr = review.general_provisions
+        provisions = (
+            ", ".join(gpr.provisions) if gpr.provisions else "None"
+        )
+        tpb_labels = {
+            "none": "None — outsiders may not enforce",
+            "granted": "Granted — outsiders may enforce",
+            "unstated": "Not stated",
+        }
+        construction_labels = {
+            "neutral": "Neutral — not against the drafter",
+            "against_one_party": "Against one named party",
+            "unstated": "Not stated",
+        }
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Provisions present</td><td>"
+            f"{_esc(provisions)}</td></tr>"
+            "<tr><td>Entire agreement</td><td>"
+            f"{'Yes' if gpr.entire_agreement else 'No'}</td></tr>"
+            "<tr><td>Severability</td><td>"
+            f"{'Yes' if gpr.severability else 'No'}</td></tr>"
+            "<tr><td>Court may rewrite a provision</td><td>"
+            f"{'Yes' if gpr.severability_reformation else 'No'}</td></tr>"
+            "<tr><td>No-waiver protection</td><td>"
+            f"{'Yes' if gpr.no_waiver else 'No'}</td></tr>"
+            "<tr><td>Amendment must be in signed writing</td><td>"
+            f"{'Yes' if gpr.written_amendment_required else 'No'}</td></tr>"
+            "<tr><td>Oral amendment allowed</td><td>"
+            f"{'Yes' if gpr.oral_amendment_allowed else 'No'}</td></tr>"
+            "<tr><td>Unilateral amendment</td><td>"
+            f"{'Yes' if gpr.unilateral_amendment else 'No'}</td></tr>"
+            "<tr><td>Counterparts</td><td>"
+            f"{'Yes' if gpr.counterparts else 'No'}</td></tr>"
+            "<tr><td>Electronic signatures count</td><td>"
+            f"{'Yes' if gpr.electronic_signatures else 'No'}</td></tr>"
+            "<tr><td>Electronic signatures rejected</td><td>"
+            f"{'Yes' if gpr.electronic_signatures_rejected else 'No'}</td></tr>"
+            "<tr><td>Third-party beneficiaries</td><td>"
+            f"{_esc(tpb_labels.get(gpr.third_party_beneficiaries, gpr.third_party_beneficiaries))}</td></tr>"
+            "<tr><td>Headings for convenience only</td><td>"
+            f"{'Yes' if gpr.headings_for_convenience else 'No'}</td></tr>"
+            "<tr><td>Headings part of the agreement</td><td>"
+            f"{'Yes' if gpr.headings_part_of_agreement else 'No'}</td></tr>"
+            "<tr><td>Construction</td><td>"
+            f"{_esc(construction_labels.get(gpr.construction, gpr.construction))}</td></tr>"
+            "<tr><td>Remedies cumulative</td><td>"
+            f"{'Yes' if gpr.cumulative_remedies else 'No'}</td></tr>"
+            "<tr><td>Remedies exclusive</td><td>"
+            f"{'Yes' if gpr.exclusive_remedies else 'No'}</td></tr>"
+            "<tr><td>Order of precedence</td><td>"
+            f"{'Yes' if gpr.order_of_precedence else 'No'}</td></tr>"
+            "<tr><td>Provider terms prevail</td><td>"
+            f"{'Yes' if gpr.provider_terms_prevail else 'No'}</td></tr>"
+            "</table>"
+        )
+        if gpr.issues:
+            parts.append("<ul>")
+            for issue in gpr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No general-provisions issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -2158,6 +2261,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.publicity.issues:
         items.append(
             f"[publicity] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.general_provisions.issues:
+        items.append(
+            f"[general-provisions] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -3821,6 +3929,132 @@ def _publicity_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _general_provisions_section(review: FullReview) -> list[str]:
+    """The general provisions check as a Markdown section."""
+    report = review.general_provisions
+    lines = ["## General Provisions", ""]
+    kind_labels = {
+        "present": "General provisions present",
+        "silent": "No general provisions",
+    }
+    lines.append(
+        "General provisions: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No general provisions found — the contract "
+            "carries no entire-agreement, severability, "
+            "waiver, amendment or counterparts wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Provisions present:** "
+        + (", ".join(report.provisions) if report.provisions else "None")
+    )
+    lines.append(
+        "- **Entire agreement:** "
+        + ("Yes" if report.entire_agreement else "No")
+    )
+    lines.append(
+        "- **Severability:** " + ("Yes" if report.severability else "No")
+    )
+    lines.append(
+        "- **Court may rewrite a provision:** "
+        + ("Yes" if report.severability_reformation else "No")
+    )
+    lines.append(
+        "- **No-waiver protection:** "
+        + ("Yes" if report.no_waiver else "No")
+    )
+    lines.append(
+        "- **Amendment must be in signed writing:** "
+        + ("Yes" if report.written_amendment_required else "No")
+    )
+    lines.append(
+        "- **Oral amendment allowed:** "
+        + ("Yes" if report.oral_amendment_allowed else "No")
+    )
+    lines.append(
+        "- **Unilateral amendment:** "
+        + ("Yes" if report.unilateral_amendment else "No")
+    )
+    lines.append(
+        "- **Counterparts:** " + ("Yes" if report.counterparts else "No")
+    )
+    lines.append(
+        "- **Electronic signatures count:** "
+        + ("Yes" if report.electronic_signatures else "No")
+    )
+    lines.append(
+        "- **Electronic signatures rejected:** "
+        + ("Yes" if report.electronic_signatures_rejected else "No")
+    )
+    tpb_labels = {
+        "none": "None — outsiders may not enforce",
+        "granted": "Granted — outsiders may enforce",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Third-party beneficiaries:** "
+        + tpb_labels.get(
+            report.third_party_beneficiaries,
+            report.third_party_beneficiaries,
+        )
+    )
+    lines.append(
+        "- **Headings for convenience only:** "
+        + ("Yes" if report.headings_for_convenience else "No")
+    )
+    lines.append(
+        "- **Headings part of the agreement:** "
+        + ("Yes" if report.headings_part_of_agreement else "No")
+    )
+    construction_labels = {
+        "neutral": "Neutral — not against the drafter",
+        "against_one_party": "Against one named party",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Construction:** "
+        + construction_labels.get(report.construction, report.construction)
+    )
+    lines.append(
+        "- **Remedies cumulative:** "
+        + ("Yes" if report.cumulative_remedies else "No")
+    )
+    lines.append(
+        "- **Remedies exclusive:** "
+        + ("Yes" if report.exclusive_remedies else "No")
+    )
+    lines.append(
+        "- **Order of precedence:** "
+        + ("Yes" if report.order_of_precedence else "No")
+    )
+    lines.append(
+        "- **Provider terms prevail:** "
+        + ("Yes" if report.provider_terms_prevail else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No general-provisions issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3935,6 +4169,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_subcontracting_section(review))
     lines.extend(_exit_assistance_section(review))
     lines.extend(_publicity_section(review))
+    lines.extend(_general_provisions_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

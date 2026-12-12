@@ -228,6 +228,12 @@ Publicity: **No publicity clause**
 
 No publicity clause found — the contract never says whether either party may use the other's name or logo in marketing.
 
+## General Provisions
+
+General provisions: **No general provisions**
+
+No general provisions found — the contract carries no entire-agreement, severability, waiver, amendment or counterparts wording.
+
 ## Personal data
 
 No personal data found in the contract text.

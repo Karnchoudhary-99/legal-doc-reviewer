@@ -1,0 +1,6 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services. The provider shall pay severance to its own staff where the law requires it. Each party waives the right to a jury trial. The provider shall obtain a waiver of subrogation from its insurer. The customer's sole and exclusive remedy for breach of warranty is repair of the deliverables.
