@@ -1861,6 +1861,67 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No subcontracting issues.</p>")
+    parts.append("<h2>Exit assistance</h2>")
+    exit_labels = {
+        "present": "Exit assistance clause present",
+        "silent": "No exit assistance clause",
+    }
+    parts.append(
+        "<p>Exit assistance: <strong>"
+        f"{_esc(exit_labels.get(review.exit_assistance.kind, review.exit_assistance.kind))}"
+        "</strong></p>"
+    )
+    if review.exit_assistance.kind == "silent":
+        parts.append(
+            "<p>No exit assistance clause found — the contract "
+            "never says what help the customer gets leaving.</p>"
+        )
+    else:
+        exitr = review.exit_assistance
+        fees_labels = {
+            "included": "Included in the fees",
+            "stated": "Stated in the clause",
+            "premium": "Premium or then-current rates",
+            "unstated": "Not stated",
+        }
+        fees = fees_labels.get(exitr.fees, exitr.fees)
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Assistance offered</td><td>"
+            f"{'Yes' if exitr.assistance_offered else 'No'}</td></tr>"
+            "<tr><td>Assistance period</td><td>"
+            f"{_esc(exitr.period_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Fees</td><td>"
+            f"{_esc(fees)}</td></tr>"
+            "<tr><td>Data return in a usable format</td><td>"
+            f"{'Yes' if exitr.data_return_usable else 'No'}</td></tr>"
+            "<tr><td>Deletion certified</td><td>"
+            f"{'Yes' if exitr.deletion_certified else 'No'}</td></tr>"
+            "<tr><td>Cooperation with a successor</td><td>"
+            f"{'Yes' if exitr.successor_cooperation else 'No'}</td></tr>"
+            "<tr><td>Data withheld pending payment</td><td>"
+            f"{'Yes' if exitr.withholding_allowed else 'No'}</td></tr>"
+            "<tr><td>Terminable at provider's discretion</td><td>"
+            f"{'Yes' if exitr.discretionary_termination else 'No'}</td></tr>"
+            "<tr><td>Knowledge transfer</td><td>"
+            f"{'Yes' if exitr.knowledge_transfer else 'No'}</td></tr>"
+            "</table>"
+        )
+        if exitr.issues:
+            parts.append("<ul>")
+            for issue in exitr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No exit assistance issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
