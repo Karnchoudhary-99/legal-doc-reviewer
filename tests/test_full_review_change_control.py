@@ -29,9 +29,7 @@ def _complete():
 def test_deemed_approval_is_an_open_issue():
     full = _trap()
     assert full.change_control.kind == "present"
-    assert [issue.kind for issue in full.change_control.issues] == [
-        "deemed_approval"
-    ]
+    assert [issue.kind for issue in full.change_control.issues] == ["deemed_approval"]
     assert full.open_issues >= 1
     assert full.verdict == "Review before signing"
 

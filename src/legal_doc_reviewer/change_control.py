@@ -198,9 +198,7 @@ def _is_topic(heading: str, body: str) -> bool:
     return False
 
 
-def _period(
-    sentences: list[str], anchors: str
-) -> tuple[int | None, str | None]:
+def _period(sentences: list[str], anchors: str) -> tuple[int | None, str | None]:
     """Days in a sentence matching *anchors*, as written.
 
     Only a period in a sentence about the anchored
@@ -293,9 +291,7 @@ def check_change_control(text: str) -> ChangeControlReport:
             lowered,
         )
     )
-    emergency_route = bool(
-        re.search(r"\bemergency\b|\burgent change\b", lowered)
-    )
+    emergency_route = bool(re.search(r"\bemergency\b|\burgent change\b", lowered))
     deemed_approval = bool(
         re.search(
             r"deemed (?:approved|accepted)"
@@ -377,8 +373,7 @@ def check_change_control(text: str) -> ChangeControlReport:
     if not impact_assessment:
         issue(
             "no_impact_assessment",
-            "Nobody has to assess the impact of a "
-            "proposed change before it is agreed.",
+            "Nobody has to assess the impact of a proposed change before it is agreed.",
         )
     elif not fees_impact_stated and not timetable_impact_stated:
         issue(
@@ -494,9 +489,7 @@ def change_control_to_dict(report: ChangeControlReport) -> dict:
         "emergency_route": report.emergency_route,
         "deemed_approval": report.deemed_approval,
         "deemed_approval_days": report.deemed_approval_days,
-        "deemed_approval_as_written": (
-            report.deemed_approval_as_written
-        ),
+        "deemed_approval_as_written": (report.deemed_approval_as_written),
         "oral_changes_allowed": report.oral_changes_allowed,
         "proceed_without_approval": report.proceed_without_approval,
         "unilateral_scope_change": report.unilateral_scope_change,
@@ -533,9 +526,7 @@ def render_change_control_markdown(
         "present": "Change control present",
         "silent": "No change control",
     }
-    lines.append(
-        f"Change control: **{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"Change control: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -548,9 +539,7 @@ def render_change_control_markdown(
     if report.clause_indices:
         lines.append(
             "Change control clause(s): "
-            + ", ".join(
-                f"clause {index}" for index in report.clause_indices
-            )
+            + ", ".join(f"clause {index}" for index in report.clause_indices)
         )
         lines.append("")
     lines.append(
@@ -558,12 +547,10 @@ def render_change_control_markdown(
         + ("Yes" if report.written_request_required else "No")
     )
     lines.append(
-        "- **Impact assessment:** "
-        + ("Yes" if report.impact_assessment else "No")
+        "- **Impact assessment:** " + ("Yes" if report.impact_assessment else "No")
     )
     lines.append(
-        "- **Effect on fees stated:** "
-        + ("Yes" if report.fees_impact_stated else "No")
+        "- **Effect on fees stated:** " + ("Yes" if report.fees_impact_stated else "No")
     )
     lines.append(
         "- **Effect on timetable stated:** "
@@ -578,12 +565,10 @@ def render_change_control_markdown(
         + ("Yes" if report.rejection_right else "No")
     )
     lines.append(
-        "- **Emergency route:** "
-        + ("Yes" if report.emergency_route else "No")
+        "- **Emergency route:** " + ("Yes" if report.emergency_route else "No")
     )
     lines.append(
-        "- **Deemed approval:** "
-        + ("Yes" if report.deemed_approval else "No")
+        "- **Deemed approval:** " + ("Yes" if report.deemed_approval else "No")
     )
     lines.append(
         "- **Deemed approval period:** "
@@ -601,13 +586,9 @@ def render_change_control_markdown(
         "- **Unilateral scope change:** "
         + ("Yes" if report.unilateral_scope_change else "No")
     )
+    lines.append("- **Assessment fee:** " + ("Yes" if report.assessment_fee else "No"))
     lines.append(
-        "- **Assessment fee:** "
-        + ("Yes" if report.assessment_fee else "No")
-    )
-    lines.append(
-        "- **Response period:** "
-        + (report.response_as_written or "Not stated")
+        "- **Response period:** " + (report.response_as_written or "Not stated")
     )
     lines.append("")
     if report.issues:
@@ -621,8 +602,6 @@ def render_change_control_markdown(
             )
         lines.append("")
     else:
-        lines.append(
-            "No change-control issues — nothing here traps the reader."
-        )
+        lines.append("No change-control issues — nothing here traps the reader.")
         lines.append("")
     return "\n".join(lines)

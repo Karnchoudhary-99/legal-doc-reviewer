@@ -19,9 +19,7 @@ SAMPLE = Path(__file__).parent / "fixtures" / "sample_contract.txt"
 
 
 def _check(name: str):
-    return check_change_control(
-        (FIXTURES / name).read_text(encoding="utf-8")
-    )
+    return check_change_control((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 def _kinds(name: str) -> list[str]:
@@ -117,9 +115,7 @@ def test_negations_read_as_negations():
 
 
 def test_sample_contract_is_silent():
-    report = check_change_control(
-        SAMPLE.read_text(encoding="utf-8")
-    )
+    report = check_change_control(SAMPLE.read_text(encoding="utf-8"))
     assert report.kind == "silent"
     assert report.issues == ()
 
@@ -138,23 +134,17 @@ def test_to_dict_shape():
     assert data["deemed_approval"] is True
     assert data["deemed_approval_days"] == 5
     assert data["response_days"] == 10
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "deemed_approval"
-    ]
+    assert [issue["kind"] for issue in data["issues"]] == ["deemed_approval"]
 
 
 def test_render_json_round_trips():
-    data = json.loads(
-        render_change_control_json(_check("complete.txt"))
-    )
+    data = json.loads(render_change_control_json(_check("complete.txt")))
     assert data["kind"] == "present"
     assert data["issues"] == []
 
 
 def test_render_markdown_complete():
-    md = render_change_control_markdown(
-        _check("complete.txt"), "complete.txt"
-    )
+    md = render_change_control_markdown(_check("complete.txt"), "complete.txt")
     assert "Change control: **Change control present**" in md
     assert "- **Written change request required:** Yes" in md
     assert "- **Response period:** ten (10) days" in md
@@ -168,7 +158,5 @@ def test_render_markdown_silent():
 
 
 def test_render_markdown_trap():
-    md = render_change_control_markdown(
-        _check("oral-changes.txt")
-    )
+    md = render_change_control_markdown(_check("oral-changes.txt"))
     assert "[oral_changes_allowed]" in md

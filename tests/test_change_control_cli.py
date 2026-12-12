@@ -30,9 +30,7 @@ def test_change_control_json_output(capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["kind"] == "present"
     assert data["oral_changes_allowed"] is True
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "oral_changes_allowed"
-    ]
+    assert [issue["kind"] for issue in data["issues"]] == ["oral_changes_allowed"]
 
 
 def test_change_control_report_md_written(tmp_path, capsys):
