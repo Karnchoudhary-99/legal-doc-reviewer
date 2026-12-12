@@ -1781,6 +1781,73 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No service level issues.</p>")
+    parts.append("<h2>Subcontracting</h2>")
+    sub_labels = {
+        "present": "Subcontracting clause present",
+        "silent": "No subcontracting clause",
+    }
+    parts.append(
+        "<p>Subcontracting: <strong>"
+        f"{_esc(sub_labels.get(review.subcontracting.kind, review.subcontracting.kind))}"
+        "</strong></p>"
+    )
+    if review.subcontracting.kind == "silent":
+        parts.append(
+            "<p>No subcontracting clause found — the contract "
+            "never says who else may do the work.</p>"
+        )
+    else:
+        subr = review.subcontracting
+        permission_labels = {
+            "prohibited": "Prohibited",
+            "consent_required": "Prior consent required",
+            "notice_only": "Notice only",
+            "unrestricted": "Unrestricted (no consent needed)",
+            "unstated": "Not stated",
+        }
+        permission = permission_labels.get(
+            subr.permission, subr.permission
+        )
+        if subr.liability_disclaimed:
+            liability = "Disclaimed"
+        elif subr.liability_retained:
+            liability = "Retained by the provider"
+        else:
+            liability = "Not stated"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Permission</td><td>"
+            f"{_esc(permission)}</td></tr>"
+            "<tr><td>Notice period</td><td>"
+            f"{_esc(subr.notice_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Approved list only</td><td>"
+            f"{'Yes' if subr.approved_list else 'No'}</td></tr>"
+            "<tr><td>Objection right</td><td>"
+            f"{'Yes' if subr.objection_right else 'No'}</td></tr>"
+            "<tr><td>Flow-down of obligations</td><td>"
+            f"{'Yes' if subr.flow_down else 'No'}</td></tr>"
+            "<tr><td>Liability for subcontractors</td><td>"
+            f"{_esc(liability)}</td></tr>"
+            "<tr><td>Affiliate carve-out</td><td>"
+            f"{'Yes (no consent or notice)' if subr.affiliate_carveout else 'No'}"
+            "</td></tr>"
+            "</table>"
+        )
+        if subr.issues:
+            parts.append("<ul>")
+            for issue in subr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No subcontracting issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
