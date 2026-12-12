@@ -69,16 +69,15 @@ def test_json_service_levels_section():
     assert data["service_levels"]["kind"] == "present"
     assert data["service_levels"]["availability_percent"] == 99.9
     assert data["service_levels"]["credit_cap_percent"] == 50.0
-    assert [
-        issue["kind"] for issue in data["service_levels"]["issues"]
-    ] == ["sole_remedy_credits"]
+    assert [issue["kind"] for issue in data["service_levels"]["issues"]] == [
+        "sole_remedy_credits"
+    ]
 
 
 def test_html_service_levels_section():
     html = render_full_review_html(_sole_remedy())
     section = html[
-        html.index("<h2>Service levels</h2>")
-        : html.index("<h2>Personal data</h2>")
+        html.index("<h2>Service levels</h2>") : html.index("<h2>Personal data</h2>")
     ]
     assert "Service level clause present" in section
     assert "99.9%" in section

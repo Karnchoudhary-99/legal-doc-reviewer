@@ -15,9 +15,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "service_levels"
 
 
 def _report(name: str):
-    return check_service_levels(
-        (FIXTURES / name).read_text(encoding="utf-8")
-    )
+    return check_service_levels((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 def _kinds(name: str) -> list[str]:
@@ -59,18 +57,14 @@ def test_low_availability_flagged():
 
 def test_target_only_flagged():
     report = _report("target-only.txt")
-    assert [issue.kind for issue in report.issues] == [
-        "target_not_commitment"
-    ]
+    assert [issue.kind for issue in report.issues] == ["target_not_commitment"]
     assert report.target_only
     assert report.availability_percent == 99.9
 
 
 def test_no_measurement_period_flagged():
     assert _kinds("no-measurement-period.txt") == ["no_measurement_period"]
-    assert _report("no-measurement-period.txt").measurement_period == (
-        "unstated"
-    )
+    assert _report("no-measurement-period.txt").measurement_period == ("unstated")
 
 
 def test_no_service_credits_flagged():
@@ -124,9 +118,7 @@ def test_credit_percent_is_not_the_commitment():
     )
     report = check_service_levels(text)
     assert report.availability_percent is None
-    assert "no_availability_commitment" in [
-        issue.kind for issue in report.issues
-    ]
+    assert "no_availability_commitment" in [issue.kind for issue in report.issues]
 
 
 def test_quarterly_measurement_period():
@@ -147,9 +139,7 @@ def test_json_rendering():
 
 
 def test_markdown_rendering_complete():
-    out = render_service_levels_markdown(
-        _report("complete.txt"), "complete.txt"
-    )
+    out = render_service_levels_markdown(_report("complete.txt"), "complete.txt")
     assert "Service levels: **Service level clause present**" in out
     assert "- **Availability commitment:** 99.9%" in out
     assert "No service level issues" in out

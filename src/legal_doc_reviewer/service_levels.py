@@ -122,11 +122,7 @@ def _number_value(raw: str) -> int:
 
 
 def _sentences(text: str) -> list[str]:
-    return [
-        part.strip()
-        for part in re.split(r"(?<=[.;])\s+", text)
-        if part.strip()
-    ]
+    return [part.strip() for part in re.split(r"(?<=[.;])\s+", text) if part.strip()]
 
 
 def _availability(text: str) -> tuple[float | None, str | None]:
@@ -308,9 +304,7 @@ def _is_topic(heading: str, body: str) -> bool:
             lowered,
         ):
             return True
-        if re.search(r"availab|uptime", lowered) and re.search(
-            _PERCENT, lowered
-        ):
+        if re.search(r"availab|uptime", lowered) and re.search(_PERCENT, lowered):
             return True
     return False
 
@@ -359,14 +353,17 @@ def check_service_levels(text: str) -> ServiceLevelsReport:
             lowered,
         )
     )
-    chronic = bool(
-        re.search(
-            r"chronic|consecutive (?:months|periods)"
-            r"|(?:two|three|2|3) (?:or more )?(?:times|months)"
-            r"[^.]*\bterminat",
-            lowered,
+    chronic = (
+        bool(
+            re.search(
+                r"chronic|consecutive (?:months|periods)"
+                r"|(?:two|three|2|3) (?:or more )?(?:times|months)"
+                r"[^.]*\bterminat",
+                lowered,
+            )
         )
-    ) and "terminat" in lowered
+        and "terminat" in lowered
+    )
     reporting = bool(
         re.search(
             r"(?:monthly|quarterly|periodic) report"
@@ -496,9 +493,7 @@ def service_levels_to_dict(report: ServiceLevelsReport) -> dict:
         "claim_window_days": report.claim_window_days,
         "claim_window_as_written": report.claim_window_as_written,
         "exclusions": list(report.exclusions),
-        "chronic_failure_termination": (
-            report.chronic_failure_termination
-        ),
+        "chronic_failure_termination": (report.chronic_failure_termination),
         "reporting": report.reporting,
         "clause_indices": list(report.clause_indices),
         "issues": [
@@ -546,9 +541,7 @@ def render_service_levels_markdown(
         "present": "Service level clause present",
         "silent": "No service level clause",
     }
-    lines.append(
-        f"Service levels: **{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"Service levels: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -560,9 +553,7 @@ def render_service_levels_markdown(
     if report.clause_indices:
         lines.append(
             "Service level clause(s): "
-            + ", ".join(
-                f"clause {index}" for index in report.clause_indices
-            )
+            + ", ".join(f"clause {index}" for index in report.clause_indices)
         )
         lines.append("")
     availability = report.availability_as_written or "Not stated"
@@ -571,9 +562,7 @@ def render_service_levels_markdown(
     lines.append(f"- **Availability commitment:** {availability}")
     lines.append(
         "- **Measurement period:** "
-        + _PERIOD_LABELS.get(
-            report.measurement_period, report.measurement_period
-        )
+        + _PERIOD_LABELS.get(report.measurement_period, report.measurement_period)
     )
     if report.service_credits:
         credits = "Yes"
@@ -585,17 +574,13 @@ def render_service_levels_markdown(
         credits = "No"
     lines.append(f"- **Service credits:** {credits}")
     lines.append(
-        "- **Credits are the sole remedy:** "
-        + ("Yes" if report.sole_remedy else "No")
+        "- **Credits are the sole remedy:** " + ("Yes" if report.sole_remedy else "No")
     )
     lines.append(
-        "- **Claim window:** "
-        + (report.claim_window_as_written or "Not stated")
+        "- **Claim window:** " + (report.claim_window_as_written or "Not stated")
     )
     exclusions = (
-        ", ".join(
-            _EXCLUSION_LABELS.get(item, item) for item in report.exclusions
-        )
+        ", ".join(_EXCLUSION_LABELS.get(item, item) for item in report.exclusions)
         or "None named"
     )
     lines.append(f"- **Excluded downtime:** {exclusions}")
@@ -604,8 +589,7 @@ def render_service_levels_markdown(
         + ("Yes" if report.chronic_failure_termination else "No")
     )
     lines.append(
-        "- **Availability reporting:** "
-        + ("Yes" if report.reporting else "No")
+        "- **Availability reporting:** " + ("Yes" if report.reporting else "No")
     )
     lines.append("")
     if report.issues:
@@ -619,8 +603,6 @@ def render_service_levels_markdown(
             )
         lines.append("")
     else:
-        lines.append(
-            "No service level issues — nothing here traps the reader."
-        )
+        lines.append("No service level issues — nothing here traps the reader.")
         lines.append("")
     return "\n".join(lines)

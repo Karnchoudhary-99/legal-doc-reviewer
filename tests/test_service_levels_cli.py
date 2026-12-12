@@ -24,10 +24,7 @@ def test_service_levels_sole_remedy_contract(capsys):
 
 
 def test_service_levels_json_output(capsys):
-    assert (
-        main(["service-levels", "--json", str(FIXTURES / "low-credit-cap.txt")])
-        == 0
-    )
+    assert main(["service-levels", "--json", str(FIXTURES / "low-credit-cap.txt")]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["kind"] == "present"
     assert data["credit_cap_percent"] == 10.0
@@ -49,9 +46,7 @@ def test_service_levels_report_md_written(tmp_path, capsys):
         == 0
     )
     assert "report written" in capsys.readouterr().out
-    assert "Service level clause present" in report.read_text(
-        encoding="utf-8"
-    )
+    assert "Service level clause present" in report.read_text(encoding="utf-8")
 
 
 def test_service_levels_missing_file(capsys):
