@@ -131,6 +131,11 @@ from .signatures import (
     render_signatures_json,
     render_signatures_markdown,
 )
+from .subcontracting import (
+    check_subcontracting,
+    render_subcontracting_json,
+    render_subcontracting_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -1012,6 +1017,37 @@ def _cmd_service_levels(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_service_levels_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_subcontracting(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_subcontracting(text)
+
+    if as_json:
+        print(render_subcontracting_json(report))
+    else:
+        print(render_subcontracting_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_subcontracting_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_subcontracting_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -2004,6 +2040,28 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the service levels report as JSON to PATH.",
     )
 
+    subcontracting_cmd = sub.add_parser(
+        "subcontracting",
+        help="Check a contract's subcontracting clause: consent "
+        "or notice before appointment, approved list, objection "
+        "right, flow-down and retained liability.",
+    )
+    subcontracting_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    subcontracting_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the subcontracting report as JSON instead of text.",
+    )
+    subcontracting_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the subcontracting report as Markdown to PATH.",
+    )
+    subcontracting_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the subcontracting report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2386,6 +2444,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_service_levels(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "subcontracting":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_subcontracting(
             args.file,
             args.as_json,
             args.report_md,
