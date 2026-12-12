@@ -116,6 +116,11 @@ from .renewal import (
     renewal_to_dict,
 )
 from .report import HTML_STYLE, review_to_dict
+from .service_levels import (
+    ServiceLevelsReport,
+    check_service_levels,
+    service_levels_to_dict,
+)
 from .scoring import DocumentReview, review_document
 from .signatures import (
     SignaturesReport,
@@ -200,6 +205,9 @@ class FullReview:
     audit_rights: AuditRightsReport = field(
         default_factory=AuditRightsReport
     )
+    service_levels: ServiceLevelsReport = field(
+        default_factory=ServiceLevelsReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -216,6 +224,7 @@ class FullReview:
         disputes traps, IP traps, indemnity traps, warranty traps,
         data protection traps, insurance traps, notices traps,
         non-solicitation traps, audit rights traps,
+        service level traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -248,6 +257,7 @@ class FullReview:
             + len(self.notices.issues)
             + len(self.non_solicitation.issues)
             + len(self.audit_rights.issues)
+            + len(self.service_levels.issues)
             + len(self.pii)
         )
 
@@ -299,6 +309,7 @@ def run_full_review(
     notices = check_notices(text)
     non_solicitation = check_non_solicitation(text)
     audit_rights = check_audit_rights(text)
+    service_levels = check_service_levels(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -327,6 +338,7 @@ def run_full_review(
         notices=notices,
         non_solicitation=non_solicitation,
         audit_rights=audit_rights,
+        service_levels=service_levels,
         pii=pii,
     )
 
@@ -381,6 +393,7 @@ def full_review_to_dict(review: FullReview) -> dict:
             review.non_solicitation
         ),
         "audit_rights": audit_rights_to_dict(review.audit_rights),
+        "service_levels": service_levels_to_dict(review.service_levels),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1809,6 +1822,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.audit_rights.issues:
         items.append(
             f"[audit-rights] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.service_levels.issues:
+        items.append(
+            f"[service-levels] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
