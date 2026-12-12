@@ -15,9 +15,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "general_provisions"
 
 
 def _report(name: str):
-    return check_general_provisions(
-        (FIXTURES / name).read_text(encoding="utf-8")
-    )
+    return check_general_provisions((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 def _kinds(name: str) -> list[str]:
@@ -65,9 +63,7 @@ def test_no_severability_flagged():
 
 
 def test_severability_reformation_flagged():
-    assert _kinds("severability-reformation.txt") == [
-        "severability_reformation"
-    ]
+    assert _kinds("severability-reformation.txt") == ["severability_reformation"]
     assert _report("severability-reformation.txt").severability_reformation
 
 
@@ -76,9 +72,7 @@ def test_no_waiver_protection_flagged():
 
 
 def test_no_written_amendment_requirement_flagged():
-    assert _kinds("no-written-amendment.txt") == [
-        "no_written_amendment_requirement"
-    ]
+    assert _kinds("no-written-amendment.txt") == ["no_written_amendment_requirement"]
 
 
 def test_oral_amendment_allowed_flagged():
@@ -114,9 +108,7 @@ def test_electronic_signatures_rejected_flagged():
 
 
 def test_headings_part_of_agreement_flagged():
-    assert _kinds("headings-part-of-agreement.txt") == [
-        "headings_part_of_agreement"
-    ]
+    assert _kinds("headings-part-of-agreement.txt") == ["headings_part_of_agreement"]
 
 
 def test_construction_against_one_party_flagged():
@@ -131,16 +123,12 @@ def test_remedies_exclusive_flagged():
 
 
 def test_provider_terms_prevail_flagged():
-    assert _kinds("provider-terms-prevail.txt") == [
-        "provider_terms_prevail"
-    ]
+    assert _kinds("provider-terms-prevail.txt") == ["provider_terms_prevail"]
     assert _report("provider-terms-prevail.txt").provider_terms_prevail
 
 
 def test_no_order_of_precedence_flagged():
-    assert _kinds("no-order-of-precedence.txt") == [
-        "no_order_of_precedence"
-    ]
+    assert _kinds("no-order-of-precedence.txt") == ["no_order_of_precedence"]
 
 
 def test_silent_contract_reported_not_flagged():
@@ -181,9 +169,7 @@ def test_scattered_boilerplate_clauses_all_count():
 
 
 def test_markdown_report_complete():
-    md = render_general_provisions_markdown(
-        _report("complete.txt"), "complete.txt"
-    )
+    md = render_general_provisions_markdown(_report("complete.txt"), "complete.txt")
     assert "# General Provisions" in md
     assert "General provisions: **General provisions present**" in md
     assert "- **Entire agreement:** Yes" in md
@@ -198,16 +184,12 @@ def test_markdown_report_silent():
 
 
 def test_markdown_report_lists_issues():
-    md = render_general_provisions_markdown(
-        _report("provider-terms-prevail.txt")
-    )
+    md = render_general_provisions_markdown(_report("provider-terms-prevail.txt"))
     assert "[provider_terms_prevail]" in md
 
 
 def test_json_report_shape():
-    data = json.loads(
-        render_general_provisions_json(_report("complete.txt"))
-    )
+    data = json.loads(render_general_provisions_json(_report("complete.txt")))
     assert data["kind"] == "present"
     assert data["entire_agreement"] is True
     assert data["third_party_beneficiaries"] == "none"
@@ -217,10 +199,6 @@ def test_json_report_shape():
 
 
 def test_json_report_lists_issue_kinds():
-    data = json.loads(
-        render_general_provisions_json(_report("oral-amendment.txt"))
-    )
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "oral_amendment_allowed"
-    ]
+    data = json.loads(render_general_provisions_json(_report("oral-amendment.txt")))
+    assert [issue["kind"] for issue in data["issues"]] == ["oral_amendment_allowed"]
     assert data["oral_amendment_allowed"] is True

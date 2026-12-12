@@ -223,9 +223,7 @@ def check_general_provisions(text: str) -> GeneralProvisionsReport:
             for sentence in sentences
         )
 
-    entire_agreement = any_sentence(
-        r"\bentire agreement\b|\bsupersedes? all prior\b"
-    )
+    entire_agreement = any_sentence(r"\bentire agreement\b|\bsupersedes? all prior\b")
     severability = any_sentence(
         r"\bseverab\w*\b"
         r"|\bprovision\b[^.]*\binvalid or unenforceable\b"
@@ -369,9 +367,7 @@ def check_general_provisions(text: str) -> GeneralProvisionsReport:
         ),
         ("order of precedence", order_of_precedence),
     )
-    provisions = tuple(
-        label for label, present in provision_flags if present
-    )
+    provisions = tuple(label for label, present in provision_flags if present)
 
     first_index, first_heading = topic[0][0], topic[0][1]
     issues: list[GeneralProvisionsIssue] = []
@@ -544,9 +540,7 @@ def general_provisions_to_dict(report: GeneralProvisionsReport) -> dict:
         "unilateral_amendment": report.unilateral_amendment,
         "counterparts": report.counterparts,
         "electronic_signatures": report.electronic_signatures,
-        "electronic_signatures_rejected": (
-            report.electronic_signatures_rejected
-        ),
+        "electronic_signatures_rejected": (report.electronic_signatures_rejected),
         "third_party_beneficiaries": report.third_party_beneficiaries,
         "headings_for_convenience": report.headings_for_convenience,
         "headings_part_of_agreement": report.headings_part_of_agreement,
@@ -585,10 +579,7 @@ def render_general_provisions_markdown(
         "present": "General provisions present",
         "silent": "No general provisions",
     }
-    lines.append(
-        "General provisions: "
-        f"**{kind_labels.get(report.kind, report.kind)}**"
-    )
+    lines.append(f"General provisions: **{kind_labels.get(report.kind, report.kind)}**")
     lines.append("")
     if report.kind == "silent":
         lines.append(
@@ -601,9 +592,7 @@ def render_general_provisions_markdown(
     if report.clause_indices:
         lines.append(
             "General provision clause(s): "
-            + ", ".join(
-                f"clause {index}" for index in report.clause_indices
-            )
+            + ", ".join(f"clause {index}" for index in report.clause_indices)
         )
         lines.append("")
     lines.append(
@@ -611,20 +600,14 @@ def render_general_provisions_markdown(
         + (", ".join(report.provisions) if report.provisions else "None")
     )
     lines.append(
-        "- **Entire agreement:** "
-        + ("Yes" if report.entire_agreement else "No")
+        "- **Entire agreement:** " + ("Yes" if report.entire_agreement else "No")
     )
-    lines.append(
-        "- **Severability:** " + ("Yes" if report.severability else "No")
-    )
+    lines.append("- **Severability:** " + ("Yes" if report.severability else "No"))
     lines.append(
         "- **Court may rewrite a provision:** "
         + ("Yes" if report.severability_reformation else "No")
     )
-    lines.append(
-        "- **No-waiver protection:** "
-        + ("Yes" if report.no_waiver else "No")
-    )
+    lines.append("- **No-waiver protection:** " + ("Yes" if report.no_waiver else "No"))
     lines.append(
         "- **Amendment must be in signed writing:** "
         + ("Yes" if report.written_amendment_required else "No")
@@ -637,9 +620,7 @@ def render_general_provisions_markdown(
         "- **Unilateral amendment:** "
         + ("Yes" if report.unilateral_amendment else "No")
     )
-    lines.append(
-        "- **Counterparts:** " + ("Yes" if report.counterparts else "No")
-    )
+    lines.append("- **Counterparts:** " + ("Yes" if report.counterparts else "No"))
     lines.append(
         "- **Electronic signatures count:** "
         + ("Yes" if report.electronic_signatures else "No")
@@ -678,16 +659,13 @@ def render_general_provisions_markdown(
         + construction_labels.get(report.construction, report.construction)
     )
     lines.append(
-        "- **Remedies cumulative:** "
-        + ("Yes" if report.cumulative_remedies else "No")
+        "- **Remedies cumulative:** " + ("Yes" if report.cumulative_remedies else "No")
     )
     lines.append(
-        "- **Remedies exclusive:** "
-        + ("Yes" if report.exclusive_remedies else "No")
+        "- **Remedies exclusive:** " + ("Yes" if report.exclusive_remedies else "No")
     )
     lines.append(
-        "- **Order of precedence:** "
-        + ("Yes" if report.order_of_precedence else "No")
+        "- **Order of precedence:** " + ("Yes" if report.order_of_precedence else "No")
     )
     lines.append(
         "- **Provider terms prevail:** "
@@ -705,9 +683,6 @@ def render_general_provisions_markdown(
             )
         lines.append("")
     else:
-        lines.append(
-            "No general-provisions issues — nothing here "
-            "traps the reader."
-        )
+        lines.append("No general-provisions issues — nothing here traps the reader.")
         lines.append("")
     return "\n".join(lines)

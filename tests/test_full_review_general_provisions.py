@@ -17,9 +17,7 @@ SAMPLE = Path(__file__).parent / "fixtures" / "sample_contract.txt"
 
 
 def _trap():
-    text = (FIXTURES / "provider-terms-prevail.txt").read_text(
-        encoding="utf-8"
-    )
+    text = (FIXTURES / "provider-terms-prevail.txt").read_text(encoding="utf-8")
     return run_full_review(text, source="provider-terms-prevail.txt")
 
 
@@ -60,9 +58,7 @@ def test_general_provisions_in_checklist():
 
 def test_markdown_general_provisions_section():
     md = render_full_review_markdown(_trap())
-    section = md[
-        md.index("## General Provisions") : md.index("## Personal data")
-    ]
+    section = md[md.index("## General Provisions") : md.index("## Personal data")]
     assert "General provisions: **General provisions present**" in section
     assert "- **Entire agreement:** Yes" in section
     assert "[provider_terms_prevail]" in section
@@ -73,17 +69,15 @@ def test_json_general_provisions_section():
     assert data["general_provisions"]["kind"] == "present"
     assert data["general_provisions"]["provider_terms_prevail"] is True
     assert data["general_provisions"]["third_party_beneficiaries"] == "none"
-    assert [
-        issue["kind"] for issue in data["general_provisions"]["issues"]
-    ] == ["provider_terms_prevail"]
+    assert [issue["kind"] for issue in data["general_provisions"]["issues"]] == [
+        "provider_terms_prevail"
+    ]
 
 
 def test_html_general_provisions_section():
     html = render_full_review_html(_trap())
     section = html[
-        html.index("<h2>General Provisions</h2>") : html.index(
-            "<h2>Personal data</h2>"
-        )
+        html.index("<h2>General Provisions</h2>") : html.index("<h2>Personal data</h2>")
     ]
     assert "General provisions present" in section
     assert "[provider_terms_prevail]" in section

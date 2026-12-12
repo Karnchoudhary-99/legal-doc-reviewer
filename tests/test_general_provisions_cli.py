@@ -30,9 +30,7 @@ def test_general_provisions_json_output(capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["kind"] == "present"
     assert data["oral_amendment_allowed"] is True
-    assert [issue["kind"] for issue in data["issues"]] == [
-        "oral_amendment_allowed"
-    ]
+    assert [issue["kind"] for issue in data["issues"]] == ["oral_amendment_allowed"]
 
 
 def test_general_provisions_report_md_written(tmp_path, capsys):
@@ -49,9 +47,7 @@ def test_general_provisions_report_md_written(tmp_path, capsys):
         == 0
     )
     assert "report written" in capsys.readouterr().out
-    assert "General provisions present" in report.read_text(
-        encoding="utf-8"
-    )
+    assert "General provisions present" in report.read_text(encoding="utf-8")
 
 
 def test_general_provisions_report_json_written(tmp_path, capsys):
