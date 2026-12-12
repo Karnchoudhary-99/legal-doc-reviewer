@@ -147,6 +147,11 @@ from .general_provisions import (
     check_general_provisions,
     general_provisions_to_dict,
 )
+from .change_control import (
+    ChangeControlReport,
+    change_control_to_dict,
+    check_change_control,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -238,6 +243,9 @@ class FullReview:
     general_provisions: GeneralProvisionsReport = field(
         default_factory=GeneralProvisionsReport
     )
+    change_control: ChangeControlReport = field(
+        default_factory=ChangeControlReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -257,7 +265,7 @@ class FullReview:
         service level traps,
         subcontracting traps,
         exit assistance traps, publicity traps,
-        general provisions traps,
+        general provisions traps, change control traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -295,6 +303,7 @@ class FullReview:
             + len(self.exit_assistance.issues)
             + len(self.publicity.issues)
             + len(self.general_provisions.issues)
+            + len(self.change_control.issues)
             + len(self.pii)
         )
 
@@ -351,6 +360,7 @@ def run_full_review(
     exit_assistance = check_exit_assistance(text)
     publicity = check_publicity(text)
     general_provisions = check_general_provisions(text)
+    change_control = check_change_control(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -384,6 +394,7 @@ def run_full_review(
         exit_assistance=exit_assistance,
         publicity=publicity,
         general_provisions=general_provisions,
+        change_control=change_control,
         pii=pii,
     )
 
@@ -444,6 +455,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         "publicity": publicity_to_dict(review.publicity),
         "general_provisions": general_provisions_to_dict(
             review.general_provisions
+        ),
+        "change_control": change_control_to_dict(
+            review.change_control
         ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
