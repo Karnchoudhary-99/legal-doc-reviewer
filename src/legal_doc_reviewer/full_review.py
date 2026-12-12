@@ -127,6 +127,11 @@ from .signatures import (
     check_signatures,
     signatures_to_dict,
 )
+from .subcontracting import (
+    SubcontractingReport,
+    check_subcontracting,
+    subcontracting_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -208,6 +213,9 @@ class FullReview:
     service_levels: ServiceLevelsReport = field(
         default_factory=ServiceLevelsReport
     )
+    subcontracting: SubcontractingReport = field(
+        default_factory=SubcontractingReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -225,6 +233,7 @@ class FullReview:
         data protection traps, insurance traps, notices traps,
         non-solicitation traps, audit rights traps,
         service level traps,
+        subcontracting traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -258,6 +267,7 @@ class FullReview:
             + len(self.non_solicitation.issues)
             + len(self.audit_rights.issues)
             + len(self.service_levels.issues)
+            + len(self.subcontracting.issues)
             + len(self.pii)
         )
 
@@ -310,6 +320,7 @@ def run_full_review(
     non_solicitation = check_non_solicitation(text)
     audit_rights = check_audit_rights(text)
     service_levels = check_service_levels(text)
+    subcontracting = check_subcontracting(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -339,6 +350,7 @@ def run_full_review(
         non_solicitation=non_solicitation,
         audit_rights=audit_rights,
         service_levels=service_levels,
+        subcontracting=subcontracting,
         pii=pii,
     )
 
@@ -394,6 +406,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         ),
         "audit_rights": audit_rights_to_dict(review.audit_rights),
         "service_levels": service_levels_to_dict(review.service_levels),
+        "subcontracting": subcontracting_to_dict(review.subcontracting),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1910,6 +1923,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.service_levels.issues:
         items.append(
             f"[service-levels] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.subcontracting.issues:
+        items.append(
+            f"[subcontracting] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
