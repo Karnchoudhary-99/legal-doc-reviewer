@@ -72,6 +72,7 @@ Guards keep the check honest:
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -80,7 +81,10 @@ from .clauses import split_clauses
 __all__ = [
     "ChangeControlIssue",
     "ChangeControlReport",
+    "change_control_to_dict",
     "check_change_control",
+    "render_change_control_json",
+    "render_change_control_markdown",
 ]
 
 _NUMBER_WORDS = {
@@ -475,3 +479,150 @@ def check_change_control(text: str) -> ChangeControlReport:
         clause_indices=tuple(index for index, _, _ in topic),
         issues=tuple(issues),
     )
+
+
+def change_control_to_dict(report: ChangeControlReport) -> dict:
+    """Serialise *report* (the ``--report-json`` / ``--json`` shape)."""
+    return {
+        "kind": report.kind,
+        "written_request_required": report.written_request_required,
+        "impact_assessment": report.impact_assessment,
+        "fees_impact_stated": report.fees_impact_stated,
+        "timetable_impact_stated": report.timetable_impact_stated,
+        "approval_required": report.approval_required,
+        "rejection_right": report.rejection_right,
+        "emergency_route": report.emergency_route,
+        "deemed_approval": report.deemed_approval,
+        "deemed_approval_days": report.deemed_approval_days,
+        "deemed_approval_as_written": (
+            report.deemed_approval_as_written
+        ),
+        "oral_changes_allowed": report.oral_changes_allowed,
+        "proceed_without_approval": report.proceed_without_approval,
+        "unilateral_scope_change": report.unilateral_scope_change,
+        "assessment_fee": report.assessment_fee,
+        "response_days": report.response_days,
+        "response_as_written": report.response_as_written,
+        "clause_indices": list(report.clause_indices),
+        "issues": [
+            {
+                "kind": issue.kind,
+                "message": issue.message,
+                "clause_index": issue.clause_index,
+                "clause_heading": issue.clause_heading,
+            }
+            for issue in report.issues
+        ],
+    }
+
+
+def render_change_control_json(report: ChangeControlReport) -> str:
+    """Serialise *report* as indented JSON."""
+    return json.dumps(change_control_to_dict(report), indent=2)
+
+
+def render_change_control_markdown(
+    report: ChangeControlReport, source: str = ""
+) -> str:
+    """Render *report* as a Markdown change-control report."""
+    lines = ["# Change Control", ""]
+    if source:
+        lines.append(f"Source: `{source}`")
+        lines.append("")
+    kind_labels = {
+        "present": "Change control present",
+        "silent": "No change control",
+    }
+    lines.append(
+        f"Change control: **{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No change control clause found — the contract "
+            "carries no change request, change order or "
+            "change control wording."
+        )
+        lines.append("")
+        return "\n".join(lines)
+    if report.clause_indices:
+        lines.append(
+            "Change control clause(s): "
+            + ", ".join(
+                f"clause {index}" for index in report.clause_indices
+            )
+        )
+        lines.append("")
+    lines.append(
+        "- **Written change request required:** "
+        + ("Yes" if report.written_request_required else "No")
+    )
+    lines.append(
+        "- **Impact assessment:** "
+        + ("Yes" if report.impact_assessment else "No")
+    )
+    lines.append(
+        "- **Effect on fees stated:** "
+        + ("Yes" if report.fees_impact_stated else "No")
+    )
+    lines.append(
+        "- **Effect on timetable stated:** "
+        + ("Yes" if report.timetable_impact_stated else "No")
+    )
+    lines.append(
+        "- **Approval before work starts:** "
+        + ("Yes" if report.approval_required else "No")
+    )
+    lines.append(
+        "- **Customer may reject a change:** "
+        + ("Yes" if report.rejection_right else "No")
+    )
+    lines.append(
+        "- **Emergency route:** "
+        + ("Yes" if report.emergency_route else "No")
+    )
+    lines.append(
+        "- **Deemed approval:** "
+        + ("Yes" if report.deemed_approval else "No")
+    )
+    lines.append(
+        "- **Deemed approval period:** "
+        + (report.deemed_approval_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Oral changes allowed:** "
+        + ("Yes" if report.oral_changes_allowed else "No")
+    )
+    lines.append(
+        "- **May proceed without approval:** "
+        + ("Yes" if report.proceed_without_approval else "No")
+    )
+    lines.append(
+        "- **Unilateral scope change:** "
+        + ("Yes" if report.unilateral_scope_change else "No")
+    )
+    lines.append(
+        "- **Assessment fee:** "
+        + ("Yes" if report.assessment_fee else "No")
+    )
+    lines.append(
+        "- **Response period:** "
+        + (report.response_as_written or "Not stated")
+    )
+    lines.append("")
+    if report.issues:
+        lines.append("## Issues")
+        lines.append("")
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No change-control issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return "\n".join(lines)
