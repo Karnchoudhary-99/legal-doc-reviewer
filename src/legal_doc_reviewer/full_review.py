@@ -3841,6 +3841,132 @@ def _publicity_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _general_provisions_section(review: FullReview) -> list[str]:
+    """The general provisions check as a Markdown section."""
+    report = review.general_provisions
+    lines = ["## General Provisions", ""]
+    kind_labels = {
+        "present": "General provisions present",
+        "silent": "No general provisions",
+    }
+    lines.append(
+        "General provisions: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No general provisions found — the contract "
+            "carries no entire-agreement, severability, "
+            "waiver, amendment or counterparts wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Provisions present:** "
+        + (", ".join(report.provisions) if report.provisions else "None")
+    )
+    lines.append(
+        "- **Entire agreement:** "
+        + ("Yes" if report.entire_agreement else "No")
+    )
+    lines.append(
+        "- **Severability:** " + ("Yes" if report.severability else "No")
+    )
+    lines.append(
+        "- **Court may rewrite a provision:** "
+        + ("Yes" if report.severability_reformation else "No")
+    )
+    lines.append(
+        "- **No-waiver protection:** "
+        + ("Yes" if report.no_waiver else "No")
+    )
+    lines.append(
+        "- **Amendment must be in signed writing:** "
+        + ("Yes" if report.written_amendment_required else "No")
+    )
+    lines.append(
+        "- **Oral amendment allowed:** "
+        + ("Yes" if report.oral_amendment_allowed else "No")
+    )
+    lines.append(
+        "- **Unilateral amendment:** "
+        + ("Yes" if report.unilateral_amendment else "No")
+    )
+    lines.append(
+        "- **Counterparts:** " + ("Yes" if report.counterparts else "No")
+    )
+    lines.append(
+        "- **Electronic signatures count:** "
+        + ("Yes" if report.electronic_signatures else "No")
+    )
+    lines.append(
+        "- **Electronic signatures rejected:** "
+        + ("Yes" if report.electronic_signatures_rejected else "No")
+    )
+    tpb_labels = {
+        "none": "None — outsiders may not enforce",
+        "granted": "Granted — outsiders may enforce",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Third-party beneficiaries:** "
+        + tpb_labels.get(
+            report.third_party_beneficiaries,
+            report.third_party_beneficiaries,
+        )
+    )
+    lines.append(
+        "- **Headings for convenience only:** "
+        + ("Yes" if report.headings_for_convenience else "No")
+    )
+    lines.append(
+        "- **Headings part of the agreement:** "
+        + ("Yes" if report.headings_part_of_agreement else "No")
+    )
+    construction_labels = {
+        "neutral": "Neutral — not against the drafter",
+        "against_one_party": "Against one named party",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Construction:** "
+        + construction_labels.get(report.construction, report.construction)
+    )
+    lines.append(
+        "- **Remedies cumulative:** "
+        + ("Yes" if report.cumulative_remedies else "No")
+    )
+    lines.append(
+        "- **Remedies exclusive:** "
+        + ("Yes" if report.exclusive_remedies else "No")
+    )
+    lines.append(
+        "- **Order of precedence:** "
+        + ("Yes" if report.order_of_precedence else "No")
+    )
+    lines.append(
+        "- **Provider terms prevail:** "
+        + ("Yes" if report.provider_terms_prevail else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No general-provisions issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3955,6 +4081,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_subcontracting_section(review))
     lines.extend(_exit_assistance_section(review))
     lines.extend(_publicity_section(review))
+    lines.extend(_general_provisions_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
