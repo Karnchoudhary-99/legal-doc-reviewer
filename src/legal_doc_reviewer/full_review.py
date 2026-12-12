@@ -3669,6 +3669,89 @@ def _exit_assistance_section(review: FullReview) -> list[str]:
         lines.append("")
     return lines
 
+def _publicity_section(review: FullReview) -> list[str]:
+    """The publicity check as a Markdown section."""
+    report = review.publicity
+    lines = ["## Publicity", ""]
+    kind_labels = {
+        "present": "Publicity clause present",
+        "silent": "No publicity clause",
+    }
+    lines.append(
+        "Publicity: " f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No publicity clause found — the contract "
+            "never says whether either party may use the "
+            "other's name or logo in marketing."
+        )
+        lines.append("")
+        return lines
+    permission_labels = {
+        "consent_required": "Prior consent required",
+        "without_consent": "Use allowed without consent",
+        "prohibited": "Publicity use prohibited",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Permission:** "
+        + permission_labels.get(report.permission, report.permission)
+    )
+    lines.append(
+        "- **Covered uses:** "
+        + (", ".join(report.covered_uses) if report.covered_uses else "Not stated")
+    )
+    lines.append(
+        "- **Prior approval of materials:** "
+        + ("Yes" if report.approval_required else "No")
+    )
+    lines.append(
+        "- **Consent may be withdrawn:** "
+        + ("Yes" if report.revocation_right else "No")
+    )
+    lines.append(
+        "- **Removal duty:** " + ("Yes" if report.removal_duty else "No")
+    )
+    lines.append(
+        "- **Removal period:** "
+        + (report.removal_period_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Deemed consent:** " + ("Yes" if report.deemed_consent else "No")
+    )
+    lines.append(
+        "- **Deemed approval:** " + ("Yes" if report.deemed_approval else "No")
+    )
+    lines.append(
+        "- **Use survives termination:** "
+        + ("Yes" if report.survives_termination else "No")
+    )
+    lines.append(
+        "- **Endorsement may be implied:** "
+        + ("Yes" if report.endorsement_allowed else "No")
+    )
+    lines.append("- **One-sided:** " + ("Yes" if report.one_sided else "No"))
+    lines.append(
+        "- **May disclose the deal:** "
+        + ("Yes" if report.disclosure_allowed else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No publicity issues — nothing here traps the reader.")
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3782,6 +3865,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_service_levels_section(review))
     lines.extend(_subcontracting_section(review))
     lines.extend(_exit_assistance_section(review))
+    lines.extend(_publicity_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
