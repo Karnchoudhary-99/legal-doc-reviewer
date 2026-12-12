@@ -1,0 +1,9 @@
+CONSULTING AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Fees
+The client shall pay the fees within thirty days.

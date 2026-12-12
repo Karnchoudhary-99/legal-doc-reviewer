@@ -1,0 +1,9 @@
+SUPPLY AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Delivery
+The goods will be available for delivery within five business days, and support staff are available during business hours.
+
+2. Fees
+The client shall pay the fees within thirty days.

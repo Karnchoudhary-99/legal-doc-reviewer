@@ -204,6 +204,12 @@ Audit rights: **No audit clause**
 
 No audit clause found — the contract grants neither party a right to audit the other's books or records.
 
+## Service levels
+
+Service levels: **No service level clause**
+
+No service level clause found — the contract promises no availability and no service level.
+
 ## Personal data
 
 No personal data found in the contract text.

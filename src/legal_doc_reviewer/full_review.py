@@ -116,6 +116,11 @@ from .renewal import (
     renewal_to_dict,
 )
 from .report import HTML_STYLE, review_to_dict
+from .service_levels import (
+    ServiceLevelsReport,
+    check_service_levels,
+    service_levels_to_dict,
+)
 from .scoring import DocumentReview, review_document
 from .signatures import (
     SignaturesReport,
@@ -200,6 +205,9 @@ class FullReview:
     audit_rights: AuditRightsReport = field(
         default_factory=AuditRightsReport
     )
+    service_levels: ServiceLevelsReport = field(
+        default_factory=ServiceLevelsReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -216,6 +224,7 @@ class FullReview:
         disputes traps, IP traps, indemnity traps, warranty traps,
         data protection traps, insurance traps, notices traps,
         non-solicitation traps, audit rights traps,
+        service level traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -248,6 +257,7 @@ class FullReview:
             + len(self.notices.issues)
             + len(self.non_solicitation.issues)
             + len(self.audit_rights.issues)
+            + len(self.service_levels.issues)
             + len(self.pii)
         )
 
@@ -299,6 +309,7 @@ def run_full_review(
     notices = check_notices(text)
     non_solicitation = check_non_solicitation(text)
     audit_rights = check_audit_rights(text)
+    service_levels = check_service_levels(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -327,6 +338,7 @@ def run_full_review(
         notices=notices,
         non_solicitation=non_solicitation,
         audit_rights=audit_rights,
+        service_levels=service_levels,
         pii=pii,
     )
 
@@ -381,6 +393,7 @@ def full_review_to_dict(review: FullReview) -> dict:
             review.non_solicitation
         ),
         "audit_rights": audit_rights_to_dict(review.audit_rights),
+        "service_levels": service_levels_to_dict(review.service_levels),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1672,6 +1685,89 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No audit rights issues.</p>")
+    parts.append("<h2>Service levels</h2>")
+    sl_labels = {
+        "present": "Service level clause present",
+        "silent": "No service level clause",
+    }
+    parts.append(
+        "<p>Service levels: <strong>"
+        f"{_esc(sl_labels.get(review.service_levels.kind, review.service_levels.kind))}"
+        "</strong></p>"
+    )
+    if review.service_levels.kind == "silent":
+        parts.append(
+            "<p>No service level clause found — the contract "
+            "promises no availability and no service level.</p>"
+        )
+    else:
+        slr = review.service_levels
+        availability = slr.availability_as_written or "Not stated"
+        if slr.target_only:
+            availability += " (target only)"
+        period_labels = {
+            "monthly": "Monthly",
+            "quarterly": "Quarterly",
+            "annual": "Annual",
+            "unstated": "Not stated",
+        }
+        period = period_labels.get(
+            slr.measurement_period, slr.measurement_period
+        )
+        if slr.service_credits:
+            credits = "Yes"
+            if slr.max_credit_percent is not None:
+                credits += f" (up to {slr.max_credit_percent:g}% of fees)"
+            if slr.credit_cap_percent is not None:
+                credits += f", capped at {slr.credit_cap_percent:g}%"
+        else:
+            credits = "No"
+        exclusion_labels = {
+            "scheduled_maintenance": "Scheduled maintenance",
+            "emergency_maintenance": "Emergency maintenance",
+            "force_majeure": "Force majeure",
+            "customer_caused": "Customer-caused",
+            "third_party": "Third-party services",
+        }
+        exclusions = (
+            ", ".join(
+                exclusion_labels.get(item, item) for item in slr.exclusions
+            )
+            or "None named"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Availability commitment</td><td>"
+            f"{_esc(availability)}</td></tr>"
+            f"<tr><td>Measurement period</td><td>{_esc(period)}</td></tr>"
+            f"<tr><td>Service credits</td><td>{_esc(credits)}</td></tr>"
+            "<tr><td>Credits are the sole remedy</td><td>"
+            f"{'Yes' if slr.sole_remedy else 'No'}</td></tr>"
+            "<tr><td>Claim window</td><td>"
+            f"{_esc(slr.claim_window_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Excluded downtime</td><td>"
+            f"{_esc(exclusions)}</td></tr>"
+            "<tr><td>Chronic-failure termination</td><td>"
+            f"{'Yes' if slr.chronic_failure_termination else 'No'}</td></tr>"
+            "<tr><td>Availability reporting</td><td>"
+            f"{'Yes' if slr.reporting else 'No'}</td></tr>"
+            "</table>"
+        )
+        if slr.issues:
+            parts.append("<ul>")
+            for issue in slr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No service level issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1809,6 +1905,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.audit_rights.issues:
         items.append(
             f"[audit-rights] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.service_levels.issues:
+        items.append(
+            f"[service-levels] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -3146,6 +3247,99 @@ def _audit_rights_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _service_levels_section(review: FullReview) -> list[str]:
+    """The service levels check as a Markdown section."""
+    report = review.service_levels
+    lines = ["## Service levels", ""]
+    kind_labels = {
+        "present": "Service level clause present",
+        "silent": "No service level clause",
+    }
+    lines.append(
+        "Service levels: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No service level clause found — the contract "
+            "promises no availability and no service level."
+        )
+        lines.append("")
+        return lines
+    availability = report.availability_as_written or "Not stated"
+    if report.target_only:
+        availability += " (target only)"
+    lines.append(f"- **Availability commitment:** {availability}")
+    period_labels = {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "annual": "Annual",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Measurement period:** "
+        + period_labels.get(
+            report.measurement_period, report.measurement_period
+        )
+    )
+    if report.service_credits:
+        credits = "Yes"
+        if report.max_credit_percent is not None:
+            credits += f" (up to {report.max_credit_percent:g}% of fees)"
+        if report.credit_cap_percent is not None:
+            credits += f", capped at {report.credit_cap_percent:g}%"
+    else:
+        credits = "No"
+    lines.append(f"- **Service credits:** {credits}")
+    lines.append(
+        "- **Credits are the sole remedy:** "
+        + ("Yes" if report.sole_remedy else "No")
+    )
+    lines.append(
+        "- **Claim window:** "
+        + (report.claim_window_as_written or "Not stated")
+    )
+    exclusion_labels = {
+        "scheduled_maintenance": "Scheduled maintenance",
+        "emergency_maintenance": "Emergency maintenance",
+        "force_majeure": "Force majeure",
+        "customer_caused": "Customer-caused",
+        "third_party": "Third-party services",
+    }
+    exclusions = (
+        ", ".join(
+            exclusion_labels.get(item, item) for item in report.exclusions
+        )
+        or "None named"
+    )
+    lines.append(f"- **Excluded downtime:** {exclusions}")
+    lines.append(
+        "- **Chronic-failure termination:** "
+        + ("Yes" if report.chronic_failure_termination else "No")
+    )
+    lines.append(
+        "- **Availability reporting:** "
+        + ("Yes" if report.reporting else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No service level issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3256,6 +3450,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_notices_section(review))
     lines.extend(_non_solicitation_section(review))
     lines.extend(_audit_rights_section(review))
+    lines.extend(_service_levels_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
