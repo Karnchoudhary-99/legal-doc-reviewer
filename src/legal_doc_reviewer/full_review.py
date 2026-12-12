@@ -1685,6 +1685,89 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No audit rights issues.</p>")
+    parts.append("<h2>Service levels</h2>")
+    sl_labels = {
+        "present": "Service level clause present",
+        "silent": "No service level clause",
+    }
+    parts.append(
+        "<p>Service levels: <strong>"
+        f"{_esc(sl_labels.get(review.service_levels.kind, review.service_levels.kind))}"
+        "</strong></p>"
+    )
+    if review.service_levels.kind == "silent":
+        parts.append(
+            "<p>No service level clause found — the contract "
+            "promises no availability and no service level.</p>"
+        )
+    else:
+        slr = review.service_levels
+        availability = slr.availability_as_written or "Not stated"
+        if slr.target_only:
+            availability += " (target only)"
+        period_labels = {
+            "monthly": "Monthly",
+            "quarterly": "Quarterly",
+            "annual": "Annual",
+            "unstated": "Not stated",
+        }
+        period = period_labels.get(
+            slr.measurement_period, slr.measurement_period
+        )
+        if slr.service_credits:
+            credits = "Yes"
+            if slr.max_credit_percent is not None:
+                credits += f" (up to {slr.max_credit_percent:g}% of fees)"
+            if slr.credit_cap_percent is not None:
+                credits += f", capped at {slr.credit_cap_percent:g}%"
+        else:
+            credits = "No"
+        exclusion_labels = {
+            "scheduled_maintenance": "Scheduled maintenance",
+            "emergency_maintenance": "Emergency maintenance",
+            "force_majeure": "Force majeure",
+            "customer_caused": "Customer-caused",
+            "third_party": "Third-party services",
+        }
+        exclusions = (
+            ", ".join(
+                exclusion_labels.get(item, item) for item in slr.exclusions
+            )
+            or "None named"
+        )
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Availability commitment</td><td>"
+            f"{_esc(availability)}</td></tr>"
+            f"<tr><td>Measurement period</td><td>{_esc(period)}</td></tr>"
+            f"<tr><td>Service credits</td><td>{_esc(credits)}</td></tr>"
+            "<tr><td>Credits are the sole remedy</td><td>"
+            f"{'Yes' if slr.sole_remedy else 'No'}</td></tr>"
+            "<tr><td>Claim window</td><td>"
+            f"{_esc(slr.claim_window_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Excluded downtime</td><td>"
+            f"{_esc(exclusions)}</td></tr>"
+            "<tr><td>Chronic-failure termination</td><td>"
+            f"{'Yes' if slr.chronic_failure_termination else 'No'}</td></tr>"
+            "<tr><td>Availability reporting</td><td>"
+            f"{'Yes' if slr.reporting else 'No'}</td></tr>"
+            "</table>"
+        )
+        if slr.issues:
+            parts.append("<ul>")
+            for issue in slr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No service level issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
