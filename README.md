@@ -51,6 +51,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Non-solicitation check (`non-solicitation`): direction, who is off limits, duration, hiring coverage, carve-outs — one-sided, direction unclear, no duration, over 24 months, no general-advertising carve-out, a hiring ban with no unsolicited route, or every employee covered is an open issue
 - [x] Audit rights check (`audit-rights`): scope, notice period, frequency cap, business-hours limit, auditor confidentiality, cost allocation and underpayment threshold, lookback — no or short (under 5 days) notice, no frequency limit, no confidentiality, the audited party paying, a threshold over 10%, no or long (over 3 years) lookback, or unbounded premises/systems access is an open issue
 - [x] Service levels check (`service-levels`): availability commitment, measurement period, service credits and cap, sole-remedy wording, claim window, excluded downtime, chronic-failure exit, reporting — no commitment, under 99%, target-only wording, no measurement period, no credits, a cap of 10% or less, credits as sole remedy, a claim window under 30 days, no chronic-failure exit, or no reporting is an open issue
+- [x] Subcontracting check (`subcontracting`): permission (prohibited, consent, notice-only, unrestricted), notice period, approved list, objection right, flow-down, retained liability, affiliate carve-out — unrestricted subcontracting, permission unstated, notice under 30 days, no flow-down, liability not retained or disclaimed, no objection right, no approved list, or a blanket affiliate carve-out is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -90,6 +91,7 @@ legal-doc-reviewer notices contract.txt --report-md notices.md
 legal-doc-reviewer non-solicitation contract.txt --report-md non-solicitation.md
 legal-doc-reviewer audit-rights contract.txt --report-md audit-rights.md
 legal-doc-reviewer service-levels contract.txt --report-md service-levels.md
+legal-doc-reviewer subcontracting contract.txt --report-md subcontracting.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -838,14 +840,34 @@ Pace-rule window work, beyond the roadmap:
   service-credit percentage is never read as the
   availability commitment, and a contract with no
   service level clause says so instead of guessing.
+- **Subcontracting** — whether subcontracting is
+  prohibited, needs the customer's prior consent, needs
+  only notice, or is unrestricted, the notice period
+  before an appointment, whether subcontractors are
+  limited to an approved list, the customer's objection
+  right, flow-down of obligations no less protective
+  than the provider's own, whether the provider remains
+  liable for its subcontractors, and any blanket
+  affiliate carve-out. Flagged as open issues:
+  unrestricted subcontracting without consent,
+  permission never stated, a notice period under thirty
+  days, no flow-down, liability not retained or
+  expressly disclaimed, no objection right, no approved
+  list, and affiliates usable without consent or
+  notice. Guards: assigning tasks to subcontractors is
+  delegation, not this clause, engaging a sub-processor
+  for personal data belongs to the data protection
+  check, an outright prohibition carries no safeguard
+  issues, and a contract with no subcontracting clause
+  says so instead of guessing.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, subcontracting, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap, no subcontracting trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
