@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Change Control
+Either party may request a change to the scope of the services by submitting a written change request. The provider shall assess the impact of each change request and respond within ten (10) days with a written impact assessment stating the effect on the fees and the effect on the timetable. No change shall take effect, and the provider shall not begin work on a change, until a change order is signed by both parties. The customer may reject any proposed change, in which case the services continue unchanged. In an emergency, the provider may make an urgent change needed to restore the services and shall submit a change request promptly afterwards. The provider may proceed with a change before a change order is signed if it considers the change minor.
