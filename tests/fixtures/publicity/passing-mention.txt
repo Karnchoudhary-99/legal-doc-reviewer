@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The customer grants the provider a licence to display the customer's logo solely to provide the services to the customer's users. The provider shall include the customer's name on each invoice.
+
+2. Confidentiality
+Confidential information does not include information that is publicly available through no fault of the receiving party.

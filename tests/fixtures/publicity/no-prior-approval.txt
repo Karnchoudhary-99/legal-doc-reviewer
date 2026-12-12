@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Publicity
+Neither party shall use the other party's name, logo or trademarks in publicity, marketing materials, press releases, customer lists or case studies without the other party's prior written consent. Consent may be withdrawn at any time on written notice. On withdrawal of consent or termination of this agreement, each party shall promptly stop all such use and remove the other party's name and logo from its website and materials within thirty (30) days. Neither party shall state or imply that the other party endorses its products or services.
