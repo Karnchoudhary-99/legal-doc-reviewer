@@ -1932,6 +1932,75 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No exit assistance issues.</p>")
+    parts.append("<h2>Publicity</h2>")
+    publicity_labels = {
+        "present": "Publicity clause present",
+        "silent": "No publicity clause",
+    }
+    parts.append(
+        "<p>Publicity: <strong>"
+        f"{_esc(publicity_labels.get(review.publicity.kind, review.publicity.kind))}"
+        "</strong></p>"
+    )
+    if review.publicity.kind == "silent":
+        parts.append(
+            "<p>No publicity clause found — the contract "
+            "never says whether either party may use the "
+            "other's name or logo in marketing.</p>"
+        )
+    else:
+        pubr = review.publicity
+        permission_labels = {
+            "consent_required": "Prior consent required",
+            "without_consent": "Use allowed without consent",
+            "prohibited": "Publicity use prohibited",
+            "unstated": "Not stated",
+        }
+        permission = permission_labels.get(pubr.permission, pubr.permission)
+        covered = ", ".join(pubr.covered_uses) if pubr.covered_uses else "Not stated"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Permission</td><td>"
+            f"{_esc(permission)}</td></tr>"
+            "<tr><td>Covered uses</td><td>"
+            f"{_esc(covered)}</td></tr>"
+            "<tr><td>Prior approval of materials</td><td>"
+            f"{'Yes' if pubr.approval_required else 'No'}</td></tr>"
+            "<tr><td>Consent may be withdrawn</td><td>"
+            f"{'Yes' if pubr.revocation_right else 'No'}</td></tr>"
+            "<tr><td>Removal duty</td><td>"
+            f"{'Yes' if pubr.removal_duty else 'No'}</td></tr>"
+            "<tr><td>Removal period</td><td>"
+            f"{_esc(pubr.removal_period_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Deemed consent</td><td>"
+            f"{'Yes' if pubr.deemed_consent else 'No'}</td></tr>"
+            "<tr><td>Deemed approval</td><td>"
+            f"{'Yes' if pubr.deemed_approval else 'No'}</td></tr>"
+            "<tr><td>Use survives termination</td><td>"
+            f"{'Yes' if pubr.survives_termination else 'No'}</td></tr>"
+            "<tr><td>Endorsement may be implied</td><td>"
+            f"{'Yes' if pubr.endorsement_allowed else 'No'}</td></tr>"
+            "<tr><td>One-sided</td><td>"
+            f"{'Yes' if pubr.one_sided else 'No'}</td></tr>"
+            "<tr><td>May disclose the deal</td><td>"
+            f"{'Yes' if pubr.disclosure_allowed else 'No'}</td></tr>"
+            "</table>"
+        )
+        if pubr.issues:
+            parts.append("<ul>")
+            for issue in pubr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No publicity issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
