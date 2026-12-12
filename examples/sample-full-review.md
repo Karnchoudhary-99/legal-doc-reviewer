@@ -216,6 +216,12 @@ Subcontracting: **No subcontracting clause**
 
 No subcontracting clause found — the contract never says who else may do the work.
 
+## Exit assistance
+
+Exit assistance: **No exit assistance clause**
+
+No exit assistance clause found — the contract never says what help the customer gets leaving.
+
 ## Personal data
 
 No personal data found in the contract text.

@@ -136,6 +136,11 @@ from .subcontracting import (
     render_subcontracting_json,
     render_subcontracting_markdown,
 )
+from .exit_assistance import (
+    check_exit_assistance,
+    render_exit_assistance_json,
+    render_exit_assistance_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -1048,6 +1053,37 @@ def _cmd_subcontracting(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_subcontracting_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_exit_assistance(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_exit_assistance(text)
+
+    if as_json:
+        print(render_exit_assistance_json(report))
+    else:
+        print(render_exit_assistance_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_exit_assistance_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_exit_assistance_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -2062,6 +2098,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the subcontracting report as JSON to PATH.",
     )
 
+    exit_assistance_cmd = sub.add_parser(
+        "exit-assistance",
+        help="Check a contract's exit assistance clause: help "
+        "migrating away on expiry or termination, its period "
+        "and fees, data return and deletion, and cooperation "
+        "with a successor.",
+    )
+    exit_assistance_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    exit_assistance_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the exit assistance report as JSON instead of text.",
+    )
+    exit_assistance_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the exit assistance report as Markdown to PATH.",
+    )
+    exit_assistance_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the exit assistance report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2454,6 +2513,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_subcontracting(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "exit-assistance":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_exit_assistance(
             args.file,
             args.as_json,
             args.report_md,

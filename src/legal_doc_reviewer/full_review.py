@@ -132,6 +132,11 @@ from .subcontracting import (
     check_subcontracting,
     subcontracting_to_dict,
 )
+from .exit_assistance import (
+    ExitAssistanceReport,
+    check_exit_assistance,
+    exit_assistance_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -216,6 +221,9 @@ class FullReview:
     subcontracting: SubcontractingReport = field(
         default_factory=SubcontractingReport
     )
+    exit_assistance: ExitAssistanceReport = field(
+        default_factory=ExitAssistanceReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -234,6 +242,7 @@ class FullReview:
         non-solicitation traps, audit rights traps,
         service level traps,
         subcontracting traps,
+        exit assistance traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -268,6 +277,7 @@ class FullReview:
             + len(self.audit_rights.issues)
             + len(self.service_levels.issues)
             + len(self.subcontracting.issues)
+            + len(self.exit_assistance.issues)
             + len(self.pii)
         )
 
@@ -321,6 +331,7 @@ def run_full_review(
     audit_rights = check_audit_rights(text)
     service_levels = check_service_levels(text)
     subcontracting = check_subcontracting(text)
+    exit_assistance = check_exit_assistance(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -351,6 +362,7 @@ def run_full_review(
         audit_rights=audit_rights,
         service_levels=service_levels,
         subcontracting=subcontracting,
+        exit_assistance=exit_assistance,
         pii=pii,
     )
 
@@ -407,6 +419,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "audit_rights": audit_rights_to_dict(review.audit_rights),
         "service_levels": service_levels_to_dict(review.service_levels),
         "subcontracting": subcontracting_to_dict(review.subcontracting),
+        "exit_assistance": exit_assistance_to_dict(review.exit_assistance),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1848,6 +1861,67 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No subcontracting issues.</p>")
+    parts.append("<h2>Exit assistance</h2>")
+    exit_labels = {
+        "present": "Exit assistance clause present",
+        "silent": "No exit assistance clause",
+    }
+    parts.append(
+        "<p>Exit assistance: <strong>"
+        f"{_esc(exit_labels.get(review.exit_assistance.kind, review.exit_assistance.kind))}"
+        "</strong></p>"
+    )
+    if review.exit_assistance.kind == "silent":
+        parts.append(
+            "<p>No exit assistance clause found — the contract "
+            "never says what help the customer gets leaving.</p>"
+        )
+    else:
+        exitr = review.exit_assistance
+        fees_labels = {
+            "included": "Included in the fees",
+            "stated": "Stated in the clause",
+            "premium": "Premium or then-current rates",
+            "unstated": "Not stated",
+        }
+        fees = fees_labels.get(exitr.fees, exitr.fees)
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Assistance offered</td><td>"
+            f"{'Yes' if exitr.assistance_offered else 'No'}</td></tr>"
+            "<tr><td>Assistance period</td><td>"
+            f"{_esc(exitr.period_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Fees</td><td>"
+            f"{_esc(fees)}</td></tr>"
+            "<tr><td>Data return in a usable format</td><td>"
+            f"{'Yes' if exitr.data_return_usable else 'No'}</td></tr>"
+            "<tr><td>Deletion certified</td><td>"
+            f"{'Yes' if exitr.deletion_certified else 'No'}</td></tr>"
+            "<tr><td>Cooperation with a successor</td><td>"
+            f"{'Yes' if exitr.successor_cooperation else 'No'}</td></tr>"
+            "<tr><td>Data withheld pending payment</td><td>"
+            f"{'Yes' if exitr.withholding_allowed else 'No'}</td></tr>"
+            "<tr><td>Terminable at provider's discretion</td><td>"
+            f"{'Yes' if exitr.discretionary_termination else 'No'}</td></tr>"
+            "<tr><td>Knowledge transfer</td><td>"
+            f"{'Yes' if exitr.knowledge_transfer else 'No'}</td></tr>"
+            "</table>"
+        )
+        if exitr.issues:
+            parts.append("<ul>")
+            for issue in exitr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No exit assistance issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1995,6 +2069,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.subcontracting.issues:
         items.append(
             f"[subcontracting] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.exit_assistance.issues:
+        items.append(
+            f"[exit-assistance] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -3499,6 +3578,82 @@ def _subcontracting_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _exit_assistance_section(review: FullReview) -> list[str]:
+    """The exit assistance check as a Markdown section."""
+    report = review.exit_assistance
+    lines = ["## Exit assistance", ""]
+    kind_labels = {
+        "present": "Exit assistance clause present",
+        "silent": "No exit assistance clause",
+    }
+    lines.append(
+        "Exit assistance: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No exit assistance clause found — the contract "
+            "never says what help the customer gets leaving."
+        )
+        lines.append("")
+        return lines
+    fees_labels = {
+        "included": "Included in the fees",
+        "stated": "Stated in the clause",
+        "premium": "Premium or then-current rates",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Assistance offered:** "
+        + ("Yes" if report.assistance_offered else "No")
+    )
+    lines.append(
+        "- **Assistance period:** "
+        + (report.period_as_written or "Not stated")
+    )
+    lines.append("- **Fees:** " + fees_labels.get(report.fees, report.fees))
+    lines.append(
+        "- **Data return in a usable format:** "
+        + ("Yes" if report.data_return_usable else "No")
+    )
+    lines.append(
+        "- **Deletion certified:** "
+        + ("Yes" if report.deletion_certified else "No")
+    )
+    lines.append(
+        "- **Cooperation with a successor:** "
+        + ("Yes" if report.successor_cooperation else "No")
+    )
+    lines.append(
+        "- **Data withheld pending payment:** "
+        + ("Yes" if report.withholding_allowed else "No")
+    )
+    lines.append(
+        "- **Terminable at provider's discretion:** "
+        + ("Yes" if report.discretionary_termination else "No")
+    )
+    lines.append(
+        "- **Knowledge transfer:** "
+        + ("Yes" if report.knowledge_transfer else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No exit assistance issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3611,6 +3766,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_audit_rights_section(review))
     lines.extend(_service_levels_section(review))
     lines.extend(_subcontracting_section(review))
+    lines.extend(_exit_assistance_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
