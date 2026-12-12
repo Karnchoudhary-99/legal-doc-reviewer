@@ -234,6 +234,12 @@ General provisions: **No general provisions**
 
 No general provisions found — the contract carries no entire-agreement, severability, waiver, amendment or counterparts wording.
 
+## Change Control
+
+Change control: **No change control**
+
+No change control clause found — the contract carries no change request, change order or change control wording.
+
 ## Personal data
 
 No personal data found in the contract text.

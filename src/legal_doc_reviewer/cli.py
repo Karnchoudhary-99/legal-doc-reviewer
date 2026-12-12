@@ -151,6 +151,11 @@ from .general_provisions import (
     render_general_provisions_json,
     render_general_provisions_markdown,
 )
+from .change_control import (
+    check_change_control,
+    render_change_control_json,
+    render_change_control_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -1161,6 +1166,43 @@ def _cmd_general_provisions(
     if report_json is not None:
         _write_report(
             report_json, render_general_provisions_json(report)
+        )
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_change_control(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_change_control(text)
+
+    if as_json:
+        print(render_change_control_json(report))
+    else:
+        print(
+            render_change_control_markdown(report, str(path)),
+            end="",
+        )
+    if report_md is not None:
+        _write_report(
+            report_md,
+            render_change_control_markdown(report, str(path)),
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(
+            report_json, render_change_control_json(report)
         )
         print(f"  report written: {report_json}")
     return 0
@@ -2248,6 +2290,31 @@ def main(argv: list[str] | None = None) -> int:
         "JSON to PATH.",
     )
 
+    change_control_cmd = sub.add_parser(
+        "change-control",
+        help="Check a contract's change control terms: "
+        "written requests, impact assessment, approval "
+        "before work, deemed approval and oral changes.",
+    )
+    change_control_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    change_control_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the change control report as JSON "
+        "instead of text.",
+    )
+    change_control_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the change control report as "
+        "Markdown to PATH.",
+    )
+    change_control_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the change control report as "
+        "JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2670,6 +2737,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_general_provisions(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "change-control":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_change_control(
             args.file,
             args.as_json,
             args.report_md,

@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. General
+The provider shall notify the customer of any change of control. If there is a change in law, the parties shall discuss its effect. No amendment of this agreement shall be effective unless it is in writing signed by both parties.

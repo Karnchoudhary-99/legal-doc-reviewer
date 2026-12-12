@@ -147,6 +147,11 @@ from .general_provisions import (
     check_general_provisions,
     general_provisions_to_dict,
 )
+from .change_control import (
+    ChangeControlReport,
+    change_control_to_dict,
+    check_change_control,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -238,6 +243,9 @@ class FullReview:
     general_provisions: GeneralProvisionsReport = field(
         default_factory=GeneralProvisionsReport
     )
+    change_control: ChangeControlReport = field(
+        default_factory=ChangeControlReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -257,7 +265,7 @@ class FullReview:
         service level traps,
         subcontracting traps,
         exit assistance traps, publicity traps,
-        general provisions traps,
+        general provisions traps, change control traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -295,6 +303,7 @@ class FullReview:
             + len(self.exit_assistance.issues)
             + len(self.publicity.issues)
             + len(self.general_provisions.issues)
+            + len(self.change_control.issues)
             + len(self.pii)
         )
 
@@ -351,6 +360,7 @@ def run_full_review(
     exit_assistance = check_exit_assistance(text)
     publicity = check_publicity(text)
     general_provisions = check_general_provisions(text)
+    change_control = check_change_control(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -384,6 +394,7 @@ def run_full_review(
         exit_assistance=exit_assistance,
         publicity=publicity,
         general_provisions=general_provisions,
+        change_control=change_control,
         pii=pii,
     )
 
@@ -444,6 +455,9 @@ def full_review_to_dict(review: FullReview) -> dict:
         "publicity": publicity_to_dict(review.publicity),
         "general_provisions": general_provisions_to_dict(
             review.general_provisions
+        ),
+        "change_control": change_control_to_dict(
+            review.change_control
         ),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
@@ -2104,6 +2118,71 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No general-provisions issues.</p>")
+    parts.append("<h2>Change Control</h2>")
+    cc_labels = {
+        "present": "Change control present",
+        "silent": "No change control",
+    }
+    parts.append(
+        "<p>Change control: <strong>"
+        f"{_esc(cc_labels.get(review.change_control.kind, review.change_control.kind))}"
+        "</strong></p>"
+    )
+    if review.change_control.kind == "silent":
+        parts.append(
+            "<p>No change control clause found — the contract "
+            "carries no change request, change order or "
+            "change control wording.</p>"
+        )
+    else:
+        ccr = review.change_control
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Written change request required</td><td>"
+            f"{'Yes' if ccr.written_request_required else 'No'}</td></tr>"
+            "<tr><td>Impact assessment</td><td>"
+            f"{'Yes' if ccr.impact_assessment else 'No'}</td></tr>"
+            "<tr><td>Effect on fees stated</td><td>"
+            f"{'Yes' if ccr.fees_impact_stated else 'No'}</td></tr>"
+            "<tr><td>Effect on timetable stated</td><td>"
+            f"{'Yes' if ccr.timetable_impact_stated else 'No'}</td></tr>"
+            "<tr><td>Approval before work starts</td><td>"
+            f"{'Yes' if ccr.approval_required else 'No'}</td></tr>"
+            "<tr><td>Customer may reject a change</td><td>"
+            f"{'Yes' if ccr.rejection_right else 'No'}</td></tr>"
+            "<tr><td>Emergency route</td><td>"
+            f"{'Yes' if ccr.emergency_route else 'No'}</td></tr>"
+            "<tr><td>Deemed approval</td><td>"
+            f"{'Yes' if ccr.deemed_approval else 'No'}</td></tr>"
+            "<tr><td>Deemed approval period</td><td>"
+            f"{_esc(ccr.deemed_approval_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Oral changes allowed</td><td>"
+            f"{'Yes' if ccr.oral_changes_allowed else 'No'}</td></tr>"
+            "<tr><td>May proceed without approval</td><td>"
+            f"{'Yes' if ccr.proceed_without_approval else 'No'}</td></tr>"
+            "<tr><td>Unilateral scope change</td><td>"
+            f"{'Yes' if ccr.unilateral_scope_change else 'No'}</td></tr>"
+            "<tr><td>Assessment fee</td><td>"
+            f"{'Yes' if ccr.assessment_fee else 'No'}</td></tr>"
+            "<tr><td>Response period</td><td>"
+            f"{_esc(ccr.response_as_written or 'Not stated')}</td></tr>"
+            "</table>"
+        )
+        if ccr.issues:
+            parts.append("<ul>")
+            for issue in ccr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No change-control issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -2266,6 +2345,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.general_provisions.issues:
         items.append(
             f"[general-provisions] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.change_control.issues:
+        items.append(
+            f"[change-control] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -4055,6 +4139,102 @@ def _general_provisions_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _change_control_section(review: FullReview) -> list[str]:
+    """The change control check as a Markdown section."""
+    report = review.change_control
+    lines = ["## Change Control", ""]
+    kind_labels = {
+        "present": "Change control present",
+        "silent": "No change control",
+    }
+    lines.append(
+        "Change control: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No change control clause found — the contract "
+            "carries no change request, change order or "
+            "change control wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Written change request required:** "
+        + ("Yes" if report.written_request_required else "No")
+    )
+    lines.append(
+        "- **Impact assessment:** "
+        + ("Yes" if report.impact_assessment else "No")
+    )
+    lines.append(
+        "- **Effect on fees stated:** "
+        + ("Yes" if report.fees_impact_stated else "No")
+    )
+    lines.append(
+        "- **Effect on timetable stated:** "
+        + ("Yes" if report.timetable_impact_stated else "No")
+    )
+    lines.append(
+        "- **Approval before work starts:** "
+        + ("Yes" if report.approval_required else "No")
+    )
+    lines.append(
+        "- **Customer may reject a change:** "
+        + ("Yes" if report.rejection_right else "No")
+    )
+    lines.append(
+        "- **Emergency route:** "
+        + ("Yes" if report.emergency_route else "No")
+    )
+    lines.append(
+        "- **Deemed approval:** "
+        + ("Yes" if report.deemed_approval else "No")
+    )
+    lines.append(
+        "- **Deemed approval period:** "
+        + (report.deemed_approval_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Oral changes allowed:** "
+        + ("Yes" if report.oral_changes_allowed else "No")
+    )
+    lines.append(
+        "- **May proceed without approval:** "
+        + ("Yes" if report.proceed_without_approval else "No")
+    )
+    lines.append(
+        "- **Unilateral scope change:** "
+        + ("Yes" if report.unilateral_scope_change else "No")
+    )
+    lines.append(
+        "- **Assessment fee:** "
+        + ("Yes" if report.assessment_fee else "No")
+    )
+    lines.append(
+        "- **Response period:** "
+        + (report.response_as_written or "Not stated")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No change-control issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -4170,6 +4350,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_exit_assistance_section(review))
     lines.extend(_publicity_section(review))
     lines.extend(_general_provisions_section(review))
+    lines.extend(_change_control_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

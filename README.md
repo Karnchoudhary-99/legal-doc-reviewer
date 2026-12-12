@@ -55,6 +55,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Exit assistance check (`exit-assistance`): assistance offered on expiry/termination, period, fees, data return in a usable format, certified deletion, successor cooperation, withholding pending payment, discretionary termination, knowledge transfer — no assistance offered, a period under 90 days, premium/then-current or unstated fees, no usable data return, deletion not certified, no successor cooperation, data withheld pending payment, assistance terminable at the provider's discretion, or no knowledge transfer is an open issue
 - [x] Publicity check (`publicity`): consent to use name/logo/trademarks, covered channels (marketing materials, press releases, customer lists, case studies), approval of materials, revocation, removal duty and period, endorsement, one-sided use, disclosure of the deal — use without consent, consent unstated, no approval of materials, deemed consent or approval, no revocation, no or slow (over 30 days) removal, use surviving termination, implied endorsement, one-sided publicity, or disclosure of the existence/terms is an open issue
 - [x] General provisions check (`general-provisions`): entire agreement, severability, no-waiver protection, written-amendment requirement, counterparts and electronic signatures, third-party beneficiaries, headings, construction, cumulative remedies, order of precedence — no entire agreement, no severability, court reformation, no waiver protection, no signed-writing requirement, oral or unilateral amendment, third-party beneficiaries granted or unstated, no counterparts, electronic signatures rejected, headings part of the agreement, construction against one party, exclusive remedies, provider terms prevailing, or no order of precedence is an open issue
+- [x] Change control check (`change-control`): written change requests, impact assessment with the effect on fees and timetable, approval before work starts, rejection right, emergency route, response period — no written request, no impact assessment, no fee or timetable impact stated, work before approval or proceeding without a signed change order, deemed approval, oral changes, unilateral scope change, no rejection right, an assessment fee, no or slow (over 15 days) response, or no emergency route is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -98,6 +99,7 @@ legal-doc-reviewer subcontracting contract.txt --report-md subcontracting.md
 legal-doc-reviewer exit-assistance contract.txt --report-md exit-assistance.md
 legal-doc-reviewer publicity contract.txt --report-md publicity.md
 legal-doc-reviewer general-provisions contract.txt --report-md general-provisions.md
+legal-doc-reviewer change-control contract.txt --report-md change-control.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -403,12 +405,12 @@ legal-doc-reviewer assignment contract.txt --json
 `full-review <file>` runs every check in one pass — risk rules,
 executive summary, obligations, defined terms, cross-references,
 internal conflicts, missing clauses, signatures, renewal, assignment,
-exit assistance, publicity, general provisions and personal data — and prints a single report
+exit assistance, publicity, general provisions, change control and personal data — and prints a single report
 with a sign-off verdict: "Ready to sign" only when there are no
 high-severity findings, no dangling references, no undefined terms,
 no internal conflicts, no missing clauses, no party left unsigned
 once signing has started, no renewal trap, no assignment trap, no exit assistance trap, no
-publicity trap, no general provisions trap and no personal data left in the text; a high
+publicity trap, no general provisions trap, no change control trap and no personal data left in the text; a high
 finding means "Do not sign yet", anything else open means "Review
 before signing". The before-signing checklist lists every open issue,
 worst first, and each section says explicitly when it found nothing,
@@ -930,14 +932,32 @@ Pace-rule window work, beyond the roadmap:
   provisions, negations read as negations, and a
   contract with no general provisions says so instead of
   guessing; silence is reported, not flagged.
+- **Change control** — `change-control <file>` reports whether
+  changes to the scope must be requested in writing, whether the
+  provider must assess the impact and state the effect on the fees
+  and on the timetable, whether work waits for a signed change
+  order, whether the customer may reject a proposed change,
+  whether there is an emergency route, and the response period as
+  written. Flagged as open issues: no written request, no impact
+  assessment, no fee or timetable impact stated, no approval
+  before work starts, proceeding before a change order is signed,
+  deemed approval from silence, oral changes, a unilateral scope
+  change, no rejection right, a fee for assessing a change
+  request, no response period, a response period over 15 days,
+  and no emergency route. Guards: a change of control, a change
+  in law and a written-amendment requirement are not change
+  control, negations read as negations, an urgent emergency
+  change is not proceeding without approval, and a contract with
+  no change control clause says so instead of guessing; silence
+  is reported, not flagged.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, subcontracting, exit assistance, publicity, general provisions, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, subcontracting, exit assistance, publicity, general provisions, change control, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap, no subcontracting trap, no exit assistance trap, no publicity trap, no general provisions trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap, no subcontracting trap, no exit assistance trap, no publicity trap, no general provisions trap, no change control trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
