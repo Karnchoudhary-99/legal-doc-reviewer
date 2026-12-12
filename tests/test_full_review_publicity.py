@@ -29,9 +29,7 @@ def _complete():
 def test_use_without_consent_is_an_open_issue():
     full = _without_consent()
     assert full.publicity.kind == "present"
-    assert [issue.kind for issue in full.publicity.issues] == [
-        "use_without_consent"
-    ]
+    assert [issue.kind for issue in full.publicity.issues] == ["use_without_consent"]
     assert full.open_issues >= 1
     assert full.verdict == "Review before signing"
 

@@ -551,7 +551,8 @@ def render_publicity_markdown(report: PublicityReport, source: str = "") -> str:
         )
         lines.append("")
     lines.append(
-        "- **Permission:** " + _PERMISSION_LABELS.get(report.permission, report.permission)
+        "- **Permission:** "
+        + _PERMISSION_LABELS.get(report.permission, report.permission)
     )
     lines.append(
         "- **Covered uses:** "
@@ -565,16 +566,11 @@ def render_publicity_markdown(report: PublicityReport, source: str = "") -> str:
         "- **Consent may be withdrawn:** "
         + ("Yes" if report.revocation_right else "No")
     )
+    lines.append("- **Removal duty:** " + ("Yes" if report.removal_duty else "No"))
     lines.append(
-        "- **Removal duty:** " + ("Yes" if report.removal_duty else "No")
+        "- **Removal period:** " + (report.removal_period_as_written or "Not stated")
     )
-    lines.append(
-        "- **Removal period:** "
-        + (report.removal_period_as_written or "Not stated")
-    )
-    lines.append(
-        "- **Deemed consent:** " + ("Yes" if report.deemed_consent else "No")
-    )
+    lines.append("- **Deemed consent:** " + ("Yes" if report.deemed_consent else "No"))
     lines.append(
         "- **Deemed approval:** " + ("Yes" if report.deemed_approval else "No")
     )
@@ -586,12 +582,9 @@ def render_publicity_markdown(report: PublicityReport, source: str = "") -> str:
         "- **Endorsement may be implied:** "
         + ("Yes" if report.endorsement_allowed else "No")
     )
+    lines.append("- **One-sided:** " + ("Yes" if report.one_sided else "No"))
     lines.append(
-        "- **One-sided:** " + ("Yes" if report.one_sided else "No")
-    )
-    lines.append(
-        "- **May disclose the deal:** "
-        + ("Yes" if report.disclosure_allowed else "No")
+        "- **May disclose the deal:** " + ("Yes" if report.disclosure_allowed else "No")
     )
     lines.append("")
     if report.issues:
