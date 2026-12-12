@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall assist the customer with migration of its data onto the platform during onboarding.
+
+2. Termination
+Either party may terminate this agreement for convenience on ninety days' written notice. On termination, all unpaid fees become immediately due.

@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Exit Assistance
+On expiry or termination of this agreement, the provider shall provide exit assistance for ninety (90) days after termination to help the customer migrate to a successor provider. Exit assistance is included in the fees at no additional charge. The provider shall return all customer data and export it in a commonly used, machine-readable format. After return of the data, the provider shall delete any remaining copies and certify deletion in writing. The provider shall cooperate reasonably with the customer and any successor provider during the transition. The provider shall not withhold customer data or materials pending payment of any disputed fees. The provider shall provide knowledge transfer sessions and hand over current documentation for the services.
