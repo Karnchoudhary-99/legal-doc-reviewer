@@ -3517,6 +3517,82 @@ def _subcontracting_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _exit_assistance_section(review: FullReview) -> list[str]:
+    """The exit assistance check as a Markdown section."""
+    report = review.exit_assistance
+    lines = ["## Exit assistance", ""]
+    kind_labels = {
+        "present": "Exit assistance clause present",
+        "silent": "No exit assistance clause",
+    }
+    lines.append(
+        "Exit assistance: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No exit assistance clause found — the contract "
+            "never says what help the customer gets leaving."
+        )
+        lines.append("")
+        return lines
+    fees_labels = {
+        "included": "Included in the fees",
+        "stated": "Stated in the clause",
+        "premium": "Premium or then-current rates",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Assistance offered:** "
+        + ("Yes" if report.assistance_offered else "No")
+    )
+    lines.append(
+        "- **Assistance period:** "
+        + (report.period_as_written or "Not stated")
+    )
+    lines.append("- **Fees:** " + fees_labels.get(report.fees, report.fees))
+    lines.append(
+        "- **Data return in a usable format:** "
+        + ("Yes" if report.data_return_usable else "No")
+    )
+    lines.append(
+        "- **Deletion certified:** "
+        + ("Yes" if report.deletion_certified else "No")
+    )
+    lines.append(
+        "- **Cooperation with a successor:** "
+        + ("Yes" if report.successor_cooperation else "No")
+    )
+    lines.append(
+        "- **Data withheld pending payment:** "
+        + ("Yes" if report.withholding_allowed else "No")
+    )
+    lines.append(
+        "- **Terminable at provider's discretion:** "
+        + ("Yes" if report.discretionary_termination else "No")
+    )
+    lines.append(
+        "- **Knowledge transfer:** "
+        + ("Yes" if report.knowledge_transfer else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No exit assistance issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3629,6 +3705,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_audit_rights_section(review))
     lines.extend(_service_levels_section(review))
     lines.extend(_subcontracting_section(review))
+    lines.extend(_exit_assistance_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
