@@ -53,6 +53,7 @@ the risky ones with a plain-language explanation and a suggested rewrite.
 - [x] Service levels check (`service-levels`): availability commitment, measurement period, service credits and cap, sole-remedy wording, claim window, excluded downtime, chronic-failure exit, reporting — no commitment, under 99%, target-only wording, no measurement period, no credits, a cap of 10% or less, credits as sole remedy, a claim window under 30 days, no chronic-failure exit, or no reporting is an open issue
 - [x] Subcontracting check (`subcontracting`): permission (prohibited, consent, notice-only, unrestricted), notice period, approved list, objection right, flow-down, retained liability, affiliate carve-out — unrestricted subcontracting, permission unstated, notice under 30 days, no flow-down, liability not retained or disclaimed, no objection right, no approved list, or a blanket affiliate carve-out is an open issue
 - [x] Exit assistance check (`exit-assistance`): assistance offered on expiry/termination, period, fees, data return in a usable format, certified deletion, successor cooperation, withholding pending payment, discretionary termination, knowledge transfer — no assistance offered, a period under 90 days, premium/then-current or unstated fees, no usable data return, deletion not certified, no successor cooperation, data withheld pending payment, assistance terminable at the provider's discretion, or no knowledge transfer is an open issue
+- [x] Publicity check (`publicity`): consent to use name/logo/trademarks, covered channels (marketing materials, press releases, customer lists, case studies), approval of materials, revocation, removal duty and period, endorsement, one-sided use, disclosure of the deal — use without consent, consent unstated, no approval of materials, deemed consent or approval, no revocation, no or slow (over 30 days) removal, use surviving termination, implied endorsement, one-sided publicity, or disclosure of the existence/terms is an open issue
 - [x] Full review (`full-review`): every check in one report — verdict, before-signing checklist, risk findings, obligations, defined terms, cross-references, internal conflicts, missing clauses, signatures, renewal, assignment, personal data
 - [x] Contract-type detection: title match, then body signals, "Unknown" instead of guessing; `--contract-type` override on `summarize` and `full-review`
 - [x] Config file: `.legal-doc-reviewer.toml` or `[tool.legal-doc-reviewer]` in `pyproject.toml` for `rules` / `fail_on` / `min_severity` / `contract_type` defaults; flags win over config
@@ -94,6 +95,7 @@ legal-doc-reviewer audit-rights contract.txt --report-md audit-rights.md
 legal-doc-reviewer service-levels contract.txt --report-md service-levels.md
 legal-doc-reviewer subcontracting contract.txt --report-md subcontracting.md
 legal-doc-reviewer exit-assistance contract.txt --report-md exit-assistance.md
+legal-doc-reviewer publicity contract.txt --report-md publicity.md
 legal-doc-reviewer full-review contract.txt --report-md full-review.md
 ```
 
@@ -399,12 +401,12 @@ legal-doc-reviewer assignment contract.txt --json
 `full-review <file>` runs every check in one pass — risk rules,
 executive summary, obligations, defined terms, cross-references,
 internal conflicts, missing clauses, signatures, renewal, assignment,
-exit assistance and personal data — and prints a single report
+exit assistance, publicity and personal data — and prints a single report
 with a sign-off verdict: "Ready to sign" only when there are no
 high-severity findings, no dangling references, no undefined terms,
 no internal conflicts, no missing clauses, no party left unsigned
-once signing has started, no renewal trap, no assignment trap, no exit assistance trap and no
-personal data left in the text; a high
+once signing has started, no renewal trap, no assignment trap, no exit assistance trap, no
+publicity trap and no personal data left in the text; a high
 finding means "Do not sign yet", anything else open means "Review
 before signing". The before-signing checklist lists every open issue,
 worst first, and each section says explicitly when it found nothing,
@@ -884,14 +886,35 @@ Pace-rule window work, beyond the roadmap:
   termination, or a heading must name it — and a
   contract with no exit clause says so instead of
   guessing; silence is reported, not flagged.
+- **Publicity** — whether use of the other party's
+  name, logo or trademarks in publicity needs prior
+  consent, which channels are covered (marketing
+  materials, press releases, customer lists, case
+  studies), approval of the actual materials,
+  withdrawal of consent, the removal duty and its
+  period, endorsement or testimonials, one-sided use,
+  and disclosure of the deal itself. Flagged as open
+  issues: use without consent, consent requirement
+  unstated, no prior approval of materials, deemed
+  consent, deemed approval, no revocation right, no
+  removal duty, removal over thirty days, use
+  surviving termination, implied endorsement,
+  one-sided publicity, and disclosure of the existence
+  or terms. Guards: a name on an invoice, "publicly
+  available information", and a logo licence solely to
+  provide the services are not a publicity clause,
+  negations read as negations, an outright prohibition
+  carries no safeguard issues, and a contract with no
+  publicity clause says so instead of guessing;
+  silence is reported, not flagged.
 - **Full review** — one report that runs every check over the same
   text (risk, summary, obligations, defined terms, cross-references,
   internal conflicts, missing clauses, signatures, renewal, assignment,
-  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, subcontracting, exit assistance, personal data) and ends with a verdict: "Ready to sign" only when
+  force majeure, confidentiality, payment, termination, liability, disputes, intellectual property, indemnity, warranty, data protection, insurance, notices, non-solicitation, audit rights, service levels, subcontracting, exit assistance, publicity, personal data) and ends with a verdict: "Ready to sign" only when
   there are no high-severity findings, no dangling references, no
   undefined terms, no internal conflicts, no missing clauses, no
   party left unsigned once signing has started, no renewal trap, no
-  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap, no subcontracting trap, no exit assistance trap and no personal data left in
+  assignment trap, no force majeure trap, no confidentiality trap, no payment trap, no termination trap, no liability trap, no disputes trap, no IP trap, no indemnity trap, no warranty trap, no data protection trap, no insurance trap, no notices trap, no non-solicitation trap, no audit rights trap, no service level trap, no subcontracting trap, no exit assistance trap, no publicity trap and no personal data left in
   the text; a high
   finding means "Do not sign yet", anything else open means "Review
   before signing". The before-signing checklist lists every open
