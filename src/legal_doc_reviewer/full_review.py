@@ -3164,6 +3164,99 @@ def _audit_rights_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _service_levels_section(review: FullReview) -> list[str]:
+    """The service levels check as a Markdown section."""
+    report = review.service_levels
+    lines = ["## Service levels", ""]
+    kind_labels = {
+        "present": "Service level clause present",
+        "silent": "No service level clause",
+    }
+    lines.append(
+        "Service levels: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No service level clause found — the contract "
+            "promises no availability and no service level."
+        )
+        lines.append("")
+        return lines
+    availability = report.availability_as_written or "Not stated"
+    if report.target_only:
+        availability += " (target only)"
+    lines.append(f"- **Availability commitment:** {availability}")
+    period_labels = {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "annual": "Annual",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Measurement period:** "
+        + period_labels.get(
+            report.measurement_period, report.measurement_period
+        )
+    )
+    if report.service_credits:
+        credits = "Yes"
+        if report.max_credit_percent is not None:
+            credits += f" (up to {report.max_credit_percent:g}% of fees)"
+        if report.credit_cap_percent is not None:
+            credits += f", capped at {report.credit_cap_percent:g}%"
+    else:
+        credits = "No"
+    lines.append(f"- **Service credits:** {credits}")
+    lines.append(
+        "- **Credits are the sole remedy:** "
+        + ("Yes" if report.sole_remedy else "No")
+    )
+    lines.append(
+        "- **Claim window:** "
+        + (report.claim_window_as_written or "Not stated")
+    )
+    exclusion_labels = {
+        "scheduled_maintenance": "Scheduled maintenance",
+        "emergency_maintenance": "Emergency maintenance",
+        "force_majeure": "Force majeure",
+        "customer_caused": "Customer-caused",
+        "third_party": "Third-party services",
+    }
+    exclusions = (
+        ", ".join(
+            exclusion_labels.get(item, item) for item in report.exclusions
+        )
+        or "None named"
+    )
+    lines.append(f"- **Excluded downtime:** {exclusions}")
+    lines.append(
+        "- **Chronic-failure termination:** "
+        + ("Yes" if report.chronic_failure_termination else "No")
+    )
+    lines.append(
+        "- **Availability reporting:** "
+        + ("Yes" if report.reporting else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No service level issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3274,6 +3367,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_notices_section(review))
     lines.extend(_non_solicitation_section(review))
     lines.extend(_audit_rights_section(review))
+    lines.extend(_service_levels_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
