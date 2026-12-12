@@ -146,6 +146,11 @@ from .publicity import (
     render_publicity_json,
     render_publicity_markdown,
 )
+from .general_provisions import (
+    check_general_provisions,
+    render_general_provisions_json,
+    render_general_provisions_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -1120,6 +1125,43 @@ def _cmd_publicity(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_publicity_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_general_provisions(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_general_provisions(text)
+
+    if as_json:
+        print(render_general_provisions_json(report))
+    else:
+        print(
+            render_general_provisions_markdown(report, str(path)),
+            end="",
+        )
+    if report_md is not None:
+        _write_report(
+            report_md,
+            render_general_provisions_markdown(report, str(path)),
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(
+            report_json, render_general_provisions_json(report)
+        )
         print(f"  report written: {report_json}")
     return 0
 
@@ -2180,6 +2222,32 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the publicity report as JSON to PATH.",
     )
 
+    general_provisions_cmd = sub.add_parser(
+        "general-provisions",
+        help="Check a contract's general provisions: "
+        "entire agreement, severability, waiver, "
+        "amendment, counterparts, third-party "
+        "beneficiaries and order of precedence.",
+    )
+    general_provisions_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    general_provisions_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the general provisions report as JSON "
+        "instead of text.",
+    )
+    general_provisions_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the general provisions report as "
+        "Markdown to PATH.",
+    )
+    general_provisions_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the general provisions report as "
+        "JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2592,6 +2660,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_publicity(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "general-provisions":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_general_provisions(
             args.file,
             args.as_json,
             args.report_md,
