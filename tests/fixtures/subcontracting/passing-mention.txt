@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider may assign tasks to subcontractors as needed to deliver the services.
+
+2. Data Protection
+The provider shall not engage any sub-processor without the prior written consent of the customer.

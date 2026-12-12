@@ -210,6 +210,12 @@ Service levels: **No service level clause**
 
 No service level clause found — the contract promises no availability and no service level.
 
+## Subcontracting
+
+Subcontracting: **No subcontracting clause**
+
+No subcontracting clause found — the contract never says who else may do the work.
+
 ## Personal data
 
 No personal data found in the contract text.

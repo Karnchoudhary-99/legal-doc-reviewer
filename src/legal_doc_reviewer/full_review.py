@@ -127,6 +127,11 @@ from .signatures import (
     check_signatures,
     signatures_to_dict,
 )
+from .subcontracting import (
+    SubcontractingReport,
+    check_subcontracting,
+    subcontracting_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -208,6 +213,9 @@ class FullReview:
     service_levels: ServiceLevelsReport = field(
         default_factory=ServiceLevelsReport
     )
+    subcontracting: SubcontractingReport = field(
+        default_factory=SubcontractingReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -225,6 +233,7 @@ class FullReview:
         data protection traps, insurance traps, notices traps,
         non-solicitation traps, audit rights traps,
         service level traps,
+        subcontracting traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -258,6 +267,7 @@ class FullReview:
             + len(self.non_solicitation.issues)
             + len(self.audit_rights.issues)
             + len(self.service_levels.issues)
+            + len(self.subcontracting.issues)
             + len(self.pii)
         )
 
@@ -310,6 +320,7 @@ def run_full_review(
     non_solicitation = check_non_solicitation(text)
     audit_rights = check_audit_rights(text)
     service_levels = check_service_levels(text)
+    subcontracting = check_subcontracting(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -339,6 +350,7 @@ def run_full_review(
         non_solicitation=non_solicitation,
         audit_rights=audit_rights,
         service_levels=service_levels,
+        subcontracting=subcontracting,
         pii=pii,
     )
 
@@ -394,6 +406,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         ),
         "audit_rights": audit_rights_to_dict(review.audit_rights),
         "service_levels": service_levels_to_dict(review.service_levels),
+        "subcontracting": subcontracting_to_dict(review.subcontracting),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -1768,6 +1781,73 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No service level issues.</p>")
+    parts.append("<h2>Subcontracting</h2>")
+    sub_labels = {
+        "present": "Subcontracting clause present",
+        "silent": "No subcontracting clause",
+    }
+    parts.append(
+        "<p>Subcontracting: <strong>"
+        f"{_esc(sub_labels.get(review.subcontracting.kind, review.subcontracting.kind))}"
+        "</strong></p>"
+    )
+    if review.subcontracting.kind == "silent":
+        parts.append(
+            "<p>No subcontracting clause found — the contract "
+            "never says who else may do the work.</p>"
+        )
+    else:
+        subr = review.subcontracting
+        permission_labels = {
+            "prohibited": "Prohibited",
+            "consent_required": "Prior consent required",
+            "notice_only": "Notice only",
+            "unrestricted": "Unrestricted (no consent needed)",
+            "unstated": "Not stated",
+        }
+        permission = permission_labels.get(
+            subr.permission, subr.permission
+        )
+        if subr.liability_disclaimed:
+            liability = "Disclaimed"
+        elif subr.liability_retained:
+            liability = "Retained by the provider"
+        else:
+            liability = "Not stated"
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Permission</td><td>"
+            f"{_esc(permission)}</td></tr>"
+            "<tr><td>Notice period</td><td>"
+            f"{_esc(subr.notice_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Approved list only</td><td>"
+            f"{'Yes' if subr.approved_list else 'No'}</td></tr>"
+            "<tr><td>Objection right</td><td>"
+            f"{'Yes' if subr.objection_right else 'No'}</td></tr>"
+            "<tr><td>Flow-down of obligations</td><td>"
+            f"{'Yes' if subr.flow_down else 'No'}</td></tr>"
+            "<tr><td>Liability for subcontractors</td><td>"
+            f"{_esc(liability)}</td></tr>"
+            "<tr><td>Affiliate carve-out</td><td>"
+            f"{'Yes (no consent or notice)' if subr.affiliate_carveout else 'No'}"
+            "</td></tr>"
+            "</table>"
+        )
+        if subr.issues:
+            parts.append("<ul>")
+            for issue in subr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No subcontracting issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -1910,6 +1990,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.service_levels.issues:
         items.append(
             f"[service-levels] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.subcontracting.issues:
+        items.append(
+            f"[subcontracting] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -3340,6 +3425,80 @@ def _service_levels_section(review: FullReview) -> list[str]:
     return lines
 
 
+def _subcontracting_section(review: FullReview) -> list[str]:
+    """The subcontracting check as a Markdown section."""
+    report = review.subcontracting
+    lines = ["## Subcontracting", ""]
+    kind_labels = {
+        "present": "Subcontracting clause present",
+        "silent": "No subcontracting clause",
+    }
+    lines.append(
+        "Subcontracting: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No subcontracting clause found — the contract "
+            "never says who else may do the work."
+        )
+        lines.append("")
+        return lines
+    permission_labels = {
+        "prohibited": "Prohibited",
+        "consent_required": "Prior consent required",
+        "notice_only": "Notice only",
+        "unrestricted": "Unrestricted (no consent needed)",
+        "unstated": "Not stated",
+    }
+    lines.append(
+        "- **Permission:** "
+        + permission_labels.get(report.permission, report.permission)
+    )
+    lines.append(
+        "- **Notice period:** " + (report.notice_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Approved list only:** "
+        + ("Yes" if report.approved_list else "No")
+    )
+    lines.append(
+        "- **Objection right:** "
+        + ("Yes" if report.objection_right else "No")
+    )
+    lines.append(
+        "- **Flow-down of obligations:** "
+        + ("Yes" if report.flow_down else "No")
+    )
+    if report.liability_disclaimed:
+        liability = "Disclaimed"
+    elif report.liability_retained:
+        liability = "Retained by the provider"
+    else:
+        liability = "Not stated"
+    lines.append(f"- **Liability for subcontractors:** {liability}")
+    lines.append(
+        "- **Affiliate carve-out:** "
+        + ("Yes (no consent or notice)" if report.affiliate_carveout else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No subcontracting issues — nothing here traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -3451,6 +3610,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_non_solicitation_section(review))
     lines.extend(_audit_rights_section(review))
     lines.extend(_service_levels_section(review))
+    lines.extend(_subcontracting_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

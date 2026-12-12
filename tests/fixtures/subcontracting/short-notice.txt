@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Subcontracting
+The provider shall not subcontract any of its obligations without the prior written consent of the customer. The provider shall give at least seven (7) days' written notice before appointing or replacing any subcontractor. Only subcontractors listed in the approved subcontractor schedule may be used. The customer may object to any proposed subcontractor on reasonable grounds, and the provider shall not appoint a subcontractor the customer has objected to. The provider shall ensure each subcontractor is bound by obligations no less protective than those in this agreement. The provider remains fully liable for the acts and omissions of its subcontractors as if they were its own.
