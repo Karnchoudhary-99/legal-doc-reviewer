@@ -141,6 +141,11 @@ from .exit_assistance import (
     render_exit_assistance_json,
     render_exit_assistance_markdown,
 )
+from .publicity import (
+    check_publicity,
+    render_publicity_json,
+    render_publicity_markdown,
+)
 from .summary import (
     render_summary_json,
     render_summary_markdown,
@@ -1084,6 +1089,37 @@ def _cmd_exit_assistance(
         print(f"  report written: {report_md}")
     if report_json is not None:
         _write_report(report_json, render_exit_assistance_json(report))
+        print(f"  report written: {report_json}")
+    return 0
+
+
+def _cmd_publicity(
+    path: Path,
+    as_json: bool,
+    report_md: Path | None,
+    report_json: Path | None,
+) -> int:
+    try:
+        text = load_text(path)
+    except UnsupportedFormatError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    report = check_publicity(text)
+
+    if as_json:
+        print(render_publicity_json(report))
+    else:
+        print(render_publicity_markdown(report, str(path)), end="")
+    if report_md is not None:
+        _write_report(
+            report_md, render_publicity_markdown(report, str(path))
+        )
+        print(f"  report written: {report_md}")
+    if report_json is not None:
+        _write_report(report_json, render_publicity_json(report))
         print(f"  report written: {report_json}")
     return 0
 
@@ -2121,6 +2157,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Also write the exit assistance report as JSON to PATH.",
     )
 
+    publicity_cmd = sub.add_parser(
+        "publicity",
+        help="Check a contract's publicity clause: consent "
+        "to use name and logo, approval of materials, "
+        "revocation and removal, endorsement and "
+        "one-sided use.",
+    )
+    publicity_cmd.add_argument(
+        "file", type=Path, help="Contract file."
+    )
+    publicity_cmd.add_argument(
+        "--json", action="store_true", dest="as_json",
+        help="Print the publicity report as JSON instead of text.",
+    )
+    publicity_cmd.add_argument(
+        "--report-md", type=Path, default=None, metavar="PATH",
+        help="Also write the publicity report as Markdown to PATH.",
+    )
+    publicity_cmd.add_argument(
+        "--report-json", type=Path, default=None, metavar="PATH",
+        help="Also write the publicity report as JSON to PATH.",
+    )
+
     full_review_cmd = sub.add_parser(
         "full-review",
         help="Run every check on a contract and print one combined "
@@ -2523,6 +2582,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: no such file: {args.file}", file=sys.stderr)
             return 2
         return _cmd_exit_assistance(
+            args.file,
+            args.as_json,
+            args.report_md,
+            args.report_json,
+        )
+    if args.command == "publicity":
+        if not args.file.is_file():
+            print(f"error: no such file: {args.file}", file=sys.stderr)
+            return 2
+        return _cmd_publicity(
             args.file,
             args.as_json,
             args.report_md,

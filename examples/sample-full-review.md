@@ -222,6 +222,12 @@ Exit assistance: **No exit assistance clause**
 
 No exit assistance clause found — the contract never says what help the customer gets leaving.
 
+## Publicity
+
+Publicity: **No publicity clause**
+
+No publicity clause found — the contract never says whether either party may use the other's name or logo in marketing.
+
 ## Personal data
 
 No personal data found in the contract text.
