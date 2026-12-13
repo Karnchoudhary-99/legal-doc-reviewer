@@ -172,8 +172,7 @@ _GENERAL_DUTY = (
 )
 
 _TOPIC_SENTENCE = (
-    _GENERAL_DUTY
-    + r"|anti[- ]bribery|anti[- ]corruption"
+    _GENERAL_DUTY + r"|anti[- ]bribery|anti[- ]corruption"
     r"|\bbrib\w*\b|\bcorrupt payments?\b"
     r"|\bsanctions?\b|\bsanctioned\b|export controls?\b"
     r"|modern slavery|human trafficking|forced labou?r"
@@ -473,8 +472,7 @@ def check_compliance(text: str) -> ComplianceReport:
     if disclaims_responsibility:
         issue(
             "disclaims_compliance_responsibility",
-            "A party expressly disclaims responsibility "
-            "for legal compliance.",
+            "A party expressly disclaims responsibility for legal compliance.",
         )
     if limited_to_signing_laws:
         issue(
@@ -516,9 +514,7 @@ def compliance_to_dict(report: ComplianceReport) -> dict:
         "environmental": report.environmental,
         "flow_down": report.flow_down,
         "duty_to_report_breaches": report.duty_to_report_breaches,
-        "termination_or_suspension_right": (
-            report.termination_or_suspension_right
-        ),
+        "termination_or_suspension_right": (report.termination_or_suspension_right),
         "training_records_or_audit": report.training_records_or_audit,
         "one_sided_duty": report.one_sided_duty,
         "disclaims_responsibility": report.disclaims_responsibility,
@@ -543,9 +539,7 @@ def render_compliance_json(report: ComplianceReport) -> str:
     return json.dumps(compliance_to_dict(report), indent=2)
 
 
-def render_compliance_markdown(
-    report: ComplianceReport, source: str = ""
-) -> str:
+def render_compliance_markdown(report: ComplianceReport, source: str = "") -> str:
     """Render *report* as a Markdown compliance report."""
     lines = ["# Compliance", ""]
     if source:
@@ -576,8 +570,7 @@ def render_compliance_markdown(
         + ("Yes" if report.compliance_with_laws else "No")
     )
     lines.append(
-        "- **Anti-bribery undertaking:** "
-        + ("Yes" if report.anti_bribery else "No")
+        "- **Anti-bribery undertaking:** " + ("Yes" if report.anti_bribery else "No")
     )
     lines.append(
         "- **Sanctions / export-controls undertaking:** "
@@ -588,8 +581,7 @@ def render_compliance_markdown(
         + ("Yes" if report.modern_slavery else "No")
     )
     lines.append(
-        "- **Environmental compliance:** "
-        + ("Yes" if report.environmental else "No")
+        "- **Environmental compliance:** " + ("Yes" if report.environmental else "No")
     )
     lines.append(
         "- **Flow-down to subcontractors/personnel:** "
@@ -600,8 +592,7 @@ def render_compliance_markdown(
         + ("Yes" if report.duty_to_report_breaches else "No")
     )
     lines.append(
-        "- **Reporting period:** "
-        + (report.reporting_as_written or "Not stated")
+        "- **Reporting period:** " + (report.reporting_as_written or "Not stated")
     )
     lines.append(
         "- **Termination/suspension for breach:** "
@@ -611,10 +602,7 @@ def render_compliance_markdown(
         "- **Training, records or audit cooperation:** "
         + ("Yes" if report.training_records_or_audit else "No")
     )
-    lines.append(
-        "- **One-sided duty:** "
-        + ("Yes" if report.one_sided_duty else "No")
-    )
+    lines.append("- **One-sided duty:** " + ("Yes" if report.one_sided_duty else "No"))
     lines.append(
         "- **Disclaims responsibility:** "
         + ("Yes" if report.disclaims_responsibility else "No")

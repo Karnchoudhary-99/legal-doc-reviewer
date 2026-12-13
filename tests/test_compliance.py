@@ -121,9 +121,7 @@ def test_sample_contract_is_silent():
 
 
 def test_heading_alone_counts_as_present():
-    report = check_compliance(
-        "2. Compliance\nThe parties shall act ethically.\n"
-    )
+    report = check_compliance("2. Compliance\nThe parties shall act ethically.\n")
     assert report.kind == "present"
     assert report.issues
 
