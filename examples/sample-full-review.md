@@ -240,6 +240,12 @@ Change control: **No change control**
 
 No change control clause found — the contract carries no change request, change order or change control wording.
 
+## Compliance
+
+Compliance: **No compliance**
+
+No compliance clause found — the contract carries no compliance-with-laws, anti-bribery, sanctions or modern-slavery wording.
+
 ## Personal data
 
 No personal data found in the contract text.
