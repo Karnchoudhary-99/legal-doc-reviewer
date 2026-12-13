@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Compliance
+Each party shall not offer, give or accept bribes and shall comply with anti-bribery and anti-corruption laws. Each party shall comply with applicable sanctions and export control laws and shall not deal with sanctioned persons. Each party shall not engage in modern slavery or human trafficking and shall respect human rights. Each party shall comply with applicable environmental laws. Each party shall ensure that its subcontractors and personnel comply with this clause. Each party shall promptly notify the other party, within five days, of any suspected breach of this clause. Either party may terminate or suspend this agreement if the other party breaches this clause. Each party shall provide compliance training, maintain compliance records and cooperate with audits of those records.
