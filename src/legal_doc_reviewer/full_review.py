@@ -2196,6 +2196,69 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No change-control issues.</p>")
+    parts.append("<h2>Compliance</h2>")
+    comp_labels = {
+        "present": "Compliance present",
+        "silent": "No compliance",
+    }
+    parts.append(
+        "<p>Compliance: <strong>"
+        f"{_esc(comp_labels.get(review.compliance.kind, review.compliance.kind))}"
+        "</strong></p>"
+    )
+    if review.compliance.kind == "silent":
+        parts.append(
+            "<p>No compliance clause found — the contract "
+            "carries no compliance-with-laws, anti-bribery, "
+            "sanctions or modern-slavery wording.</p>"
+        )
+    else:
+        compr = review.compliance
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Compliance with applicable laws</td><td>"
+            f"{'Yes' if compr.compliance_with_laws else 'No'}</td></tr>"
+            "<tr><td>Anti-bribery undertaking</td><td>"
+            f"{'Yes' if compr.anti_bribery else 'No'}</td></tr>"
+            "<tr><td>Sanctions / export-controls undertaking</td><td>"
+            f"{'Yes' if compr.sanctions else 'No'}</td></tr>"
+            "<tr><td>Modern-slavery undertaking</td><td>"
+            f"{'Yes' if compr.modern_slavery else 'No'}</td></tr>"
+            "<tr><td>Environmental compliance</td><td>"
+            f"{'Yes' if compr.environmental else 'No'}</td></tr>"
+            "<tr><td>Flow-down to subcontractors/personnel</td><td>"
+            f"{'Yes' if compr.flow_down else 'No'}</td></tr>"
+            "<tr><td>Duty to report breaches</td><td>"
+            f"{'Yes' if compr.duty_to_report_breaches else 'No'}</td></tr>"
+            "<tr><td>Reporting period</td><td>"
+            f"{_esc(compr.reporting_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Termination/suspension for breach</td><td>"
+            f"{'Yes' if compr.termination_or_suspension_right else 'No'}</td></tr>"
+            "<tr><td>Training, records or audit cooperation</td><td>"
+            f"{'Yes' if compr.training_records_or_audit else 'No'}</td></tr>"
+            "<tr><td>One-sided duty</td><td>"
+            f"{'Yes' if compr.one_sided_duty else 'No'}</td></tr>"
+            "<tr><td>Disclaims responsibility</td><td>"
+            f"{'Yes' if compr.disclaims_responsibility else 'No'}</td></tr>"
+            "<tr><td>Limited to laws at signing</td><td>"
+            f"{'Yes' if compr.limited_to_signing_laws else 'No'}</td></tr>"
+            "</table>"
+        )
+        if compr.issues:
+            parts.append("<ul>")
+            for issue in compr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No compliance issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
