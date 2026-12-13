@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Governing Law
+This agreement shall be governed by the laws of England and Wales, and the courts of England shall have exclusive jurisdiction.

@@ -152,6 +152,11 @@ from .change_control import (
     change_control_to_dict,
     check_change_control,
 )
+from .compliance import (
+    ComplianceReport,
+    check_compliance,
+    compliance_to_dict,
+)
 from .summary import ContractSummary, render_summary_json, summarize_document
 from .termination import (
     TerminationReport,
@@ -246,6 +251,9 @@ class FullReview:
     change_control: ChangeControlReport = field(
         default_factory=ChangeControlReport
     )
+    compliance: ComplianceReport = field(
+        default_factory=ComplianceReport
+    )
     pii: tuple[PIIFinding, ...] = ()
 
     @property
@@ -266,6 +274,7 @@ class FullReview:
         subcontracting traps,
         exit assistance traps, publicity traps,
         general provisions traps, change control traps,
+        compliance traps,
         and PII left in
         the text. Low-severity
         findings are noted in the report but do not count as open
@@ -304,6 +313,7 @@ class FullReview:
             + len(self.publicity.issues)
             + len(self.general_provisions.issues)
             + len(self.change_control.issues)
+            + len(self.compliance.issues)
             + len(self.pii)
         )
 
@@ -361,6 +371,7 @@ def run_full_review(
     publicity = check_publicity(text)
     general_provisions = check_general_provisions(text)
     change_control = check_change_control(text)
+    compliance = check_compliance(text)
     pii = tuple(detect_pii(text))
     return FullReview(
         source=str(source),
@@ -395,6 +406,7 @@ def run_full_review(
         publicity=publicity,
         general_provisions=general_provisions,
         change_control=change_control,
+        compliance=compliance,
         pii=pii,
     )
 
@@ -459,6 +471,7 @@ def full_review_to_dict(review: FullReview) -> dict:
         "change_control": change_control_to_dict(
             review.change_control
         ),
+        "compliance": compliance_to_dict(review.compliance),
         "pii": pii_to_dict(list(review.pii), review.source),
     }
 
@@ -2183,6 +2196,69 @@ def render_full_review_html(review: FullReview) -> str:
             parts.append("</ul>")
         else:
             parts.append("<p>No change-control issues.</p>")
+    parts.append("<h2>Compliance</h2>")
+    comp_labels = {
+        "present": "Compliance present",
+        "silent": "No compliance",
+    }
+    parts.append(
+        "<p>Compliance: <strong>"
+        f"{_esc(comp_labels.get(review.compliance.kind, review.compliance.kind))}"
+        "</strong></p>"
+    )
+    if review.compliance.kind == "silent":
+        parts.append(
+            "<p>No compliance clause found — the contract "
+            "carries no compliance-with-laws, anti-bribery, "
+            "sanctions or modern-slavery wording.</p>"
+        )
+    else:
+        compr = review.compliance
+        parts.append(
+            "<table><tr><th>Field</th><th>Value</th></tr>"
+            "<tr><td>Compliance with applicable laws</td><td>"
+            f"{'Yes' if compr.compliance_with_laws else 'No'}</td></tr>"
+            "<tr><td>Anti-bribery undertaking</td><td>"
+            f"{'Yes' if compr.anti_bribery else 'No'}</td></tr>"
+            "<tr><td>Sanctions / export-controls undertaking</td><td>"
+            f"{'Yes' if compr.sanctions else 'No'}</td></tr>"
+            "<tr><td>Modern-slavery undertaking</td><td>"
+            f"{'Yes' if compr.modern_slavery else 'No'}</td></tr>"
+            "<tr><td>Environmental compliance</td><td>"
+            f"{'Yes' if compr.environmental else 'No'}</td></tr>"
+            "<tr><td>Flow-down to subcontractors/personnel</td><td>"
+            f"{'Yes' if compr.flow_down else 'No'}</td></tr>"
+            "<tr><td>Duty to report breaches</td><td>"
+            f"{'Yes' if compr.duty_to_report_breaches else 'No'}</td></tr>"
+            "<tr><td>Reporting period</td><td>"
+            f"{_esc(compr.reporting_as_written or 'Not stated')}</td></tr>"
+            "<tr><td>Termination/suspension for breach</td><td>"
+            f"{'Yes' if compr.termination_or_suspension_right else 'No'}</td></tr>"
+            "<tr><td>Training, records or audit cooperation</td><td>"
+            f"{'Yes' if compr.training_records_or_audit else 'No'}</td></tr>"
+            "<tr><td>One-sided duty</td><td>"
+            f"{'Yes' if compr.one_sided_duty else 'No'}</td></tr>"
+            "<tr><td>Disclaims responsibility</td><td>"
+            f"{'Yes' if compr.disclaims_responsibility else 'No'}</td></tr>"
+            "<tr><td>Limited to laws at signing</td><td>"
+            f"{'Yes' if compr.limited_to_signing_laws else 'No'}</td></tr>"
+            "</table>"
+        )
+        if compr.issues:
+            parts.append("<ul>")
+            for issue in compr.issues:
+                heading = (
+                    issue.clause_heading
+                    or f"Clause {issue.clause_index}"
+                )
+                parts.append(
+                    f"<li><strong>[{_esc(issue.kind)}]</strong> "
+                    f"{_esc(issue.message)} (clause "
+                    f"{issue.clause_index}: {_esc(heading)})</li>"
+                )
+            parts.append("</ul>")
+        else:
+            parts.append("<p>No compliance issues.</p>")
     parts.append("<h2>Personal data</h2>")
     if not review.pii:
         parts.append("<p>No personal data found in the contract text.</p>")
@@ -2350,6 +2426,11 @@ def _checklist(review: FullReview) -> list[str]:
     for issue in review.change_control.issues:
         items.append(
             f"[change-control] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
+    for issue in review.compliance.issues:
+        items.append(
+            f"[compliance] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
     for finding in review.pii:
@@ -4235,6 +4316,98 @@ def _change_control_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _compliance_section(review: FullReview) -> list[str]:
+    """The compliance check as a Markdown section."""
+    report = review.compliance
+    lines = ["## Compliance", ""]
+    kind_labels = {
+        "present": "Compliance present",
+        "silent": "No compliance",
+    }
+    lines.append(
+        "Compliance: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No compliance clause found — the contract "
+            "carries no compliance-with-laws, anti-bribery, "
+            "sanctions or modern-slavery wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Compliance with applicable laws:** "
+        + ("Yes" if report.compliance_with_laws else "No")
+    )
+    lines.append(
+        "- **Anti-bribery undertaking:** "
+        + ("Yes" if report.anti_bribery else "No")
+    )
+    lines.append(
+        "- **Sanctions / export-controls undertaking:** "
+        + ("Yes" if report.sanctions else "No")
+    )
+    lines.append(
+        "- **Modern-slavery undertaking:** "
+        + ("Yes" if report.modern_slavery else "No")
+    )
+    lines.append(
+        "- **Environmental compliance:** "
+        + ("Yes" if report.environmental else "No")
+    )
+    lines.append(
+        "- **Flow-down to subcontractors/personnel:** "
+        + ("Yes" if report.flow_down else "No")
+    )
+    lines.append(
+        "- **Duty to report breaches:** "
+        + ("Yes" if report.duty_to_report_breaches else "No")
+    )
+    lines.append(
+        "- **Reporting period:** "
+        + (report.reporting_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Termination/suspension for breach:** "
+        + ("Yes" if report.termination_or_suspension_right else "No")
+    )
+    lines.append(
+        "- **Training, records or audit cooperation:** "
+        + ("Yes" if report.training_records_or_audit else "No")
+    )
+    lines.append(
+        "- **One-sided duty:** "
+        + ("Yes" if report.one_sided_duty else "No")
+    )
+    lines.append(
+        "- **Disclaims responsibility:** "
+        + ("Yes" if report.disclaims_responsibility else "No")
+    )
+    lines.append(
+        "- **Limited to laws at signing:** "
+        + ("Yes" if report.limited_to_signing_laws else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No compliance issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -4351,6 +4524,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_publicity_section(review))
     lines.extend(_general_provisions_section(review))
     lines.extend(_change_control_section(review))
+    lines.extend(_compliance_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")

@@ -1,0 +1,9 @@
+SERVICES AGREEMENT
+
+This agreement is entered into between Acme Corp and Beta Ltd.
+
+1. Services
+The provider shall provide the consulting services.
+
+2. Data Protection
+Each party shall comply with the GDPR and all applicable data protection laws, and the provider shall comply with the customer's documented instructions.
