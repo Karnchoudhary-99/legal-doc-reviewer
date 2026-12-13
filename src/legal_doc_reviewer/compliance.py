@@ -65,6 +65,7 @@ Guards keep the check honest:
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -74,6 +75,9 @@ __all__ = [
     "ComplianceIssue",
     "ComplianceReport",
     "check_compliance",
+    "compliance_to_dict",
+    "render_compliance_json",
+    "render_compliance_markdown",
 ]
 
 _NUMBER_WORDS = {
@@ -499,3 +503,138 @@ def check_compliance(text: str) -> ComplianceReport:
         clause_indices=tuple(index for index, _, _ in topic),
         issues=tuple(issues),
     )
+
+
+def compliance_to_dict(report: ComplianceReport) -> dict:
+    """Serialise *report* (the ``--report-json`` / ``--json`` shape)."""
+    return {
+        "kind": report.kind,
+        "compliance_with_laws": report.compliance_with_laws,
+        "anti_bribery": report.anti_bribery,
+        "sanctions": report.sanctions,
+        "modern_slavery": report.modern_slavery,
+        "environmental": report.environmental,
+        "flow_down": report.flow_down,
+        "duty_to_report_breaches": report.duty_to_report_breaches,
+        "termination_or_suspension_right": (
+            report.termination_or_suspension_right
+        ),
+        "training_records_or_audit": report.training_records_or_audit,
+        "one_sided_duty": report.one_sided_duty,
+        "disclaims_responsibility": report.disclaims_responsibility,
+        "limited_to_signing_laws": report.limited_to_signing_laws,
+        "reporting_days": report.reporting_days,
+        "reporting_as_written": report.reporting_as_written,
+        "clause_indices": list(report.clause_indices),
+        "issues": [
+            {
+                "kind": issue.kind,
+                "message": issue.message,
+                "clause_index": issue.clause_index,
+                "clause_heading": issue.clause_heading,
+            }
+            for issue in report.issues
+        ],
+    }
+
+
+def render_compliance_json(report: ComplianceReport) -> str:
+    """Serialise *report* as indented JSON."""
+    return json.dumps(compliance_to_dict(report), indent=2)
+
+
+def render_compliance_markdown(
+    report: ComplianceReport, source: str = ""
+) -> str:
+    """Render *report* as a Markdown compliance report."""
+    lines = ["# Compliance", ""]
+    if source:
+        lines.append(f"Source: `{source}`")
+        lines.append("")
+    kind_labels = {
+        "present": "Compliance present",
+        "silent": "No compliance",
+    }
+    lines.append(f"Compliance: **{kind_labels.get(report.kind, report.kind)}**")
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No compliance clause found — the contract "
+            "carries no compliance-with-laws, anti-bribery, "
+            "sanctions or modern-slavery wording."
+        )
+        lines.append("")
+        return "\n".join(lines)
+    if report.clause_indices:
+        lines.append(
+            "Compliance clause(s): "
+            + ", ".join(f"clause {index}" for index in report.clause_indices)
+        )
+        lines.append("")
+    lines.append(
+        "- **Compliance with applicable laws:** "
+        + ("Yes" if report.compliance_with_laws else "No")
+    )
+    lines.append(
+        "- **Anti-bribery undertaking:** "
+        + ("Yes" if report.anti_bribery else "No")
+    )
+    lines.append(
+        "- **Sanctions / export-controls undertaking:** "
+        + ("Yes" if report.sanctions else "No")
+    )
+    lines.append(
+        "- **Modern-slavery undertaking:** "
+        + ("Yes" if report.modern_slavery else "No")
+    )
+    lines.append(
+        "- **Environmental compliance:** "
+        + ("Yes" if report.environmental else "No")
+    )
+    lines.append(
+        "- **Flow-down to subcontractors/personnel:** "
+        + ("Yes" if report.flow_down else "No")
+    )
+    lines.append(
+        "- **Duty to report breaches:** "
+        + ("Yes" if report.duty_to_report_breaches else "No")
+    )
+    lines.append(
+        "- **Reporting period:** "
+        + (report.reporting_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Termination/suspension for breach:** "
+        + ("Yes" if report.termination_or_suspension_right else "No")
+    )
+    lines.append(
+        "- **Training, records or audit cooperation:** "
+        + ("Yes" if report.training_records_or_audit else "No")
+    )
+    lines.append(
+        "- **One-sided duty:** "
+        + ("Yes" if report.one_sided_duty else "No")
+    )
+    lines.append(
+        "- **Disclaims responsibility:** "
+        + ("Yes" if report.disclaims_responsibility else "No")
+    )
+    lines.append(
+        "- **Limited to laws at signing:** "
+        + ("Yes" if report.limited_to_signing_laws else "No")
+    )
+    lines.append("")
+    if report.issues:
+        lines.append("## Issues")
+        lines.append("")
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append("No compliance issues — nothing here traps the reader.")
+        lines.append("")
+    return "\n".join(lines)
