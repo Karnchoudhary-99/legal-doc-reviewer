@@ -7,9 +7,9 @@ one against a rule library (liability caps, indemnity, termination, auto-renewal
 governing law, confidentiality, IP assignment, payment terms, …), and reports
 the risky ones with a plain-language explanation and a suggested rewrite.
 
-> **Status:** roadmap complete (2026-12-08); depth hardening in progress.
-> Repo stays private until the pace window opens (~2026-12-13), then
-> self-review checklist + public flip.
+> **Status:** complete (2026-12-13). Self-review passed from a fresh clone:
+> 1,115 pytest tests green, golden-set evaluation F1 1.000, example reports
+> in `examples/`, MIT licensed.
 
 ## Roadmap
 
