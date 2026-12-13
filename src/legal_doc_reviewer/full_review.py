@@ -2365,6 +2365,11 @@ def _checklist(review: FullReview) -> list[str]:
             f"[change-control] {issue.message} "
             f"(clause {issue.clause_index}: {issue.clause_heading})"
         )
+    for issue in review.compliance.issues:
+        items.append(
+            f"[compliance] {issue.message} "
+            f"(clause {issue.clause_index}: {issue.clause_heading})"
+        )
     for finding in review.pii:
         items.append(
             f"[pii] {finding.kind} found in clause "
@@ -4248,6 +4253,98 @@ def _change_control_section(review: FullReview) -> list[str]:
     return lines
 
 
+
+def _compliance_section(review: FullReview) -> list[str]:
+    """The compliance check as a Markdown section."""
+    report = review.compliance
+    lines = ["## Compliance", ""]
+    kind_labels = {
+        "present": "Compliance present",
+        "silent": "No compliance",
+    }
+    lines.append(
+        "Compliance: "
+        f"**{kind_labels.get(report.kind, report.kind)}**"
+    )
+    lines.append("")
+    if report.kind == "silent":
+        lines.append(
+            "No compliance clause found — the contract "
+            "carries no compliance-with-laws, anti-bribery, "
+            "sanctions or modern-slavery wording."
+        )
+        lines.append("")
+        return lines
+    lines.append(
+        "- **Compliance with applicable laws:** "
+        + ("Yes" if report.compliance_with_laws else "No")
+    )
+    lines.append(
+        "- **Anti-bribery undertaking:** "
+        + ("Yes" if report.anti_bribery else "No")
+    )
+    lines.append(
+        "- **Sanctions / export-controls undertaking:** "
+        + ("Yes" if report.sanctions else "No")
+    )
+    lines.append(
+        "- **Modern-slavery undertaking:** "
+        + ("Yes" if report.modern_slavery else "No")
+    )
+    lines.append(
+        "- **Environmental compliance:** "
+        + ("Yes" if report.environmental else "No")
+    )
+    lines.append(
+        "- **Flow-down to subcontractors/personnel:** "
+        + ("Yes" if report.flow_down else "No")
+    )
+    lines.append(
+        "- **Duty to report breaches:** "
+        + ("Yes" if report.duty_to_report_breaches else "No")
+    )
+    lines.append(
+        "- **Reporting period:** "
+        + (report.reporting_as_written or "Not stated")
+    )
+    lines.append(
+        "- **Termination/suspension for breach:** "
+        + ("Yes" if report.termination_or_suspension_right else "No")
+    )
+    lines.append(
+        "- **Training, records or audit cooperation:** "
+        + ("Yes" if report.training_records_or_audit else "No")
+    )
+    lines.append(
+        "- **One-sided duty:** "
+        + ("Yes" if report.one_sided_duty else "No")
+    )
+    lines.append(
+        "- **Disclaims responsibility:** "
+        + ("Yes" if report.disclaims_responsibility else "No")
+    )
+    lines.append(
+        "- **Limited to laws at signing:** "
+        + ("Yes" if report.limited_to_signing_laws else "No")
+    )
+    lines.append("")
+    if report.issues:
+        for issue in report.issues:
+            heading = issue.clause_heading or f"Clause {issue.clause_index}"
+            lines.append(
+                f"- **[{issue.kind}]** {issue.message} "
+                f"(clause {issue.clause_index}: {heading})"
+            )
+        lines.append("")
+    else:
+        lines.append(
+            "No compliance issues — nothing here "
+            "traps the reader."
+        )
+        lines.append("")
+    return lines
+
+
 def _pii_section(review: FullReview) -> list[str]:
     """The PII findings as a Markdown section (values masked)."""
     lines = ["## Personal data", ""]
@@ -4364,6 +4461,7 @@ def render_full_review_markdown(review: FullReview) -> str:
     lines.extend(_publicity_section(review))
     lines.extend(_general_provisions_section(review))
     lines.extend(_change_control_section(review))
+    lines.extend(_compliance_section(review))
     lines.extend(_pii_section(review))
     lines.append(_DISCLAIMER)
     lines.append("")
